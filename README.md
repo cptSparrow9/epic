@@ -20,36 +20,33 @@ python3 -m venv .venv
 
 ## One-time setup: automatic posting
 
-This uses Meta's **Instagram API with Instagram Login**. It doesn't need a Facebook Page.
+New Meta apps use **Instagram API with Unified Login**. You need a Facebook account to sign in to Meta for Developers, and a business portfolio (free). You don't need a Facebook Page.
 
 ### 1. Make your Instagram account Professional
-In the Instagram app: **Settings > Account type and tools > Switch to professional account**. Pick **Creator** or **Business**. It's free.
+In the Instagram app: **Settings > Account type and tools > Switch to professional account**. Pick **Creator** or **Business**.
 
 ### 2. Create a Meta app
-1. Go to [developers.facebook.com/apps](https://developers.facebook.com/apps) and log in (create a developer account if asked).
-2. **Create app**. For the use case, choose **"Manage messaging & content on Instagram"**.
-3. In the app, open **Instagram > API setup with Instagram business login**.
+1. Go to [developers.facebook.com/apps](https://developers.facebook.com/apps), then **Create app**.
+2. Use case: **"Manage messaging & content on Instagram"** (under *All* or *Content management*; otherwise *Other*, type **Business**).
+3. Connect it to a **business portfolio**. Create one if asked; it's free. The Unified login setup only appears for apps owned by a portfolio.
 
-### 3. Let the app post to your account
-1. In the app, go to **App roles > Roles > Add people > Instagram tester** and enter your Instagram username.
-2. In Instagram, accept the invite: on the web, **Settings > Apps and websites > Tester invites**.
-3. Back in **API setup with Instagram business login**, click **Add account**, then **Generate token** next to your account. Log in and allow the permissions, including **instagram_business_content_publish**.
-4. Copy the token. It's a long-lived token, valid for 60 days. It is renewed automatically (step 5).
+### 3. Create a login configuration
+**Use cases > Manage messaging & content on Instagram > Customize > API setup with Unified login**:
+1. Under **Configure your app**, click **Create new configuration**.
+2. **Token expiration: Never.** This makes the token last until you revoke it.
+3. **Edit permissions:** keep **instagram_basic** and **instagram_content_publish**. Remove ads and messaging permissions if it lets you.
+4. Click **Use this configuration**. If it asks for a **Redirect URL**, enter `https://github.com/cptSparrow9/epic` and **Save**. It isn't used for posting.
 
-Keep the token private: don't paste it into chat, email or code.
+### 4. Generate the token
+In the same tab, under **Generate access tokens**:
+1. Click **Add account**. If asked, invite your Instagram account as an **Instagram Tester**, then accept on instagram.com: **Settings > Website permissions > Apps and websites > Tester invites**.
+2. Click **Generate token** and copy it. **It's shown only once**, so paste it into GitHub straight away (step 5).
 
-### 4. Add the token to GitHub
-In the repo, go to **Settings > Secrets and variables > Actions > Secrets > New repository secret**:
-- `IG_ACCESS_TOKEN`: the token from step 3.
+### 5. Add the token to GitHub
+Repo: **Settings > Secrets and variables > Actions > Secrets > New repository secret**
+- Name `IG_ACCESS_TOKEN`, value: the token.
 
-You don't need your Instagram user ID; it's looked up from the token.
-
-### 5. Turn on automatic token renewal
-The **Renew Instagram token** workflow renews the token on the 1st and 15th of each month and saves it back to the secret. It needs permission to update secrets:
-1. GitHub: **Settings (your profile) > Developer settings > Personal access tokens > Fine-grained tokens > Generate new token**.
-2. **Repository access:** only `epic`. **Permissions:** Repository > **Secrets: Read and write**. Choose the longest expiry you're comfortable with, and note the date.
-3. Add it to the repo as a secret named `GH_SECRETS_TOKEN`.
-4. Test it: **Actions > Renew Instagram token > Run workflow**. Run it at least a day after generating the Instagram token, because Meta only renews tokens that are over 24 hours old.
+The Instagram account ID is looked up from the token. Keep the token private: don't paste it into chat, email or code.
 
 ### 6. Test a real post
 **Actions > Daily AI stocks post > Run workflow**: set **mode** to `publish` and tick **force**. The post should appear on your Instagram within a minute or two. If it fails, the log shows Meta's error message.
@@ -62,8 +59,8 @@ From then on, it posts by itself every weekday at about 5:35 pm Toronto time. To
 ### Optional settings (repository variables)
 - `BRAND_HANDLE` (e.g. `@yourhandle`), `BRAND_NAME`, `HASHTAGS`
 - `WATCHLIST`: your own stocks, e.g. `NVDA,AMD,MSFT,GOOGL,ANT` (5 or fewer means all are shown daily); `MAX_STOCKS` from 1 to 5
-- `IG_API_VERSION` (default `v26.0`): Meta retires each version about two years after release
-- Using Facebook Login with a Page instead? Set `IG_API_HOST` = `graph.facebook.com` and add an `IG_USER_ID` secret. Automatic renewal doesn't apply there; use a System User token, which doesn't expire.
+- `IG_API_VERSION` (default `v27.0`): Meta retires each version about two years after release
+- Older app on **Instagram Login** (graph.instagram.com, 60-day tokens)? Set `IG_API_HOST` = `graph.instagram.com`. The **Renew Instagram token** workflow then renews the token twice a month; it needs a `GH_SECRETS_TOKEN` secret (a fine-grained personal access token for this repo with *Secrets: Read and write*). With Unified login, that workflow skips itself.
 
 To check a token on your Mac, put it in `.env` (copy `.env.example`), then run `.venv/bin/python -m marketpost check-token`. It prints only the account's username and ID.
 
@@ -79,7 +76,7 @@ To check a token on your Mac, put it in `.env` (copy `.env.example`), then run `
 | `assets/fonts/` | Montserrat typeface (SIL Open Font License, see `OFL.txt`) |
 | `marketpost/instagram.py` | Instagram API publishing (create container, wait, publish) and token renewal |
 | `.github/workflows/daily-post.yml` | Schedule, draft or publish, and image hosting |
-| `.github/workflows/refresh-token.yml` | Renews the Instagram token twice a month |
+| `.github/workflows/refresh-token.yml` | Renews 60-day Instagram Login tokens (not needed for Unified login) |
 
 ## Notes
 

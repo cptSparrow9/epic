@@ -1,8 +1,9 @@
 """Publish to Instagram with Meta's official API (content publishing).
 
-Default: "Instagram API with Instagram Login" (graph.instagram.com, no
-Facebook Page needed). Set IG_API_HOST=graph.facebook.com to use a token
-from Facebook Login instead.
+Default: "Instagram API with Unified Login" (graph.facebook.com), the setup
+Meta gives new apps since late 2026. Its token is a system-user token whose
+expiry you choose (it can be "Never"). For an older app that uses
+"Instagram Login", set IG_API_HOST=graph.instagram.com.
 
 The token is read from IG_ACCESS_TOKEN, sent in an Authorization header,
 and never printed or logged.
@@ -22,12 +23,12 @@ class InstagramError(RuntimeError):
 
 
 def _host() -> str:
-    return config.env("IG_API_HOST", "graph.instagram.com")
+    return config.env("IG_API_HOST", "graph.facebook.com")
 
 
 def _base() -> str:
     # Meta retires each version about two years after release; v21.0 ends on 2027-01-21.
-    return f"https://{_host()}/{config.env('IG_API_VERSION', 'v26.0')}"
+    return f"https://{_host()}/{config.env('IG_API_VERSION', 'v27.0')}"
 
 
 def _token() -> str:
@@ -57,13 +58,20 @@ def _call(method: str, path: str, token: str, base: str | None = None, **params)
 
 
 def _user_id(token: str) -> str:
-    """IG_USER_ID if set; with Instagram Login it can be looked up from the token."""
+    """IG_USER_ID if set; otherwise looked up from the token."""
     uid = config.env("IG_USER_ID")
     if uid:
         return uid
-    if _host() != "graph.instagram.com":
-        raise InstagramError("IG_USER_ID must be set when using Facebook Login.")
-    return str(_call("GET", "me", token, fields="user_id")["user_id"])
+    if _host() == "graph.instagram.com":  # Instagram Login
+        return str(_call("GET", "me", token, fields="user_id")["user_id"])
+    # Unified Login: the token belongs to a system user with Instagram accounts assigned.
+    accounts = _call("GET", "me/assigned_instagram_accounts", token, fields="id,username").get("data", [])
+    if len(accounts) == 1:
+        return str(accounts[0]["id"])
+    if not accounts:
+        raise InstagramError("No Instagram account is connected to this token. Generate it again with your account added.")
+    names = ", ".join(f"@{a.get('username')} ({a['id']})" for a in accounts)
+    raise InstagramError(f"Several Instagram accounts on this token: {names}. Set IG_USER_ID to the one to post to.")
 
 
 def check() -> tuple[str, str]:
@@ -113,7 +121,8 @@ def refresh(out_file: Path) -> int:
     """Renew a long-lived Instagram Login token (valid 60 days; must be over 24 hours old).
     Writes the new token to out_file (never to the screen). Returns days until expiry."""
     if _host() != "graph.instagram.com":
-        raise InstagramError("Token refresh only applies to Instagram Login tokens.")
+        raise InstagramError("Token refresh only applies to Instagram Login tokens. "
+                             "Unified Login tokens set to never expire need no refresh.")
     body = _call("GET", "refresh_access_token", _token(), base=f"https://{_host()}",
                  grant_type="ig_refresh_token")
     out_file.write_text(body["access_token"])

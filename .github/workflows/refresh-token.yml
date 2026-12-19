@@ -1,5 +1,7 @@
 name: Renew Instagram token
 
+# Only for older apps using Instagram Login (IG_API_HOST = graph.instagram.com).
+# Unified Login tokens set to never expire don't need this; it skips itself.
 # Instagram Login tokens last 60 days. Renewing every two weeks keeps the
 # token valid for as long as this runs, and saves the new one as the
 # IG_ACCESS_TOKEN secret. Needs a GH_SECRETS_TOKEN secret: a fine-grained
@@ -15,6 +17,7 @@ permissions:
 
 jobs:
   renew:
+    if: vars.IG_API_HOST == 'graph.instagram.com'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

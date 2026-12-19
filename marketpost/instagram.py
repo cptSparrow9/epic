@@ -1,54 +1,76 @@
-"""Publish to Instagram with the official Graph API (content publishing).
+"""Publish to Instagram with Meta's official API (content publishing).
 
-The token is read from the IG_ACCESS_TOKEN environment variable and is never
-printed or logged.
+Default: "Instagram API with Instagram Login" (graph.instagram.com, no
+Facebook Page needed). Set IG_API_HOST=graph.facebook.com to use a token
+from Facebook Login instead.
+
+The token is read from IG_ACCESS_TOKEN, sent in an Authorization header,
+and never printed or logged.
 """
 from __future__ import annotations
 
 import time
+from pathlib import Path
 
 import requests
 
 from . import config
-
-API_VERSION = "v21.0"
 
 
 class InstagramError(RuntimeError):
     pass
 
 
+def _host() -> str:
+    return config.env("IG_API_HOST", "graph.instagram.com")
+
+
 def _base() -> str:
-    host = config.env("IG_API_HOST", "graph.facebook.com")
-    return f"https://{host}/{API_VERSION}"
+    # Meta retires each version about two years after release; v21.0 ends on 2027-01-21.
+    return f"https://{_host()}/{config.env('IG_API_VERSION', 'v26.0')}"
 
 
-def _creds() -> tuple[str, str]:
-    user_id, token = config.env("IG_USER_ID"), config.env("IG_ACCESS_TOKEN")
-    if not user_id or not token:
-        raise InstagramError("IG_USER_ID and IG_ACCESS_TOKEN must be set (in .env or GitHub secrets).")
-    return user_id, token
+def _token() -> str:
+    token = config.env("IG_ACCESS_TOKEN")
+    if not token:
+        raise InstagramError("IG_ACCESS_TOKEN is not set (in .env or GitHub secrets).")
+    return token
 
 
-def _call(method: str, path: str, token: str, **params) -> dict:
-    params["access_token"] = token
-    resp = requests.request(method, f"{_base()}/{path}", data=params if method == "POST" else None,
-                            params=params if method == "GET" else None, timeout=60)
+def _call(method: str, path: str, token: str, base: str | None = None, **params) -> dict:
+    resp = requests.request(
+        method, f"{base or _base()}/{path}",
+        headers={"Authorization": f"Bearer {token}"},
+        data=params if method == "POST" else None,
+        params=params if method == "GET" else None,
+        timeout=60,
+    )
     try:
         body = resp.json()
     except ValueError:
         body = {}
     if resp.status_code >= 400 or "error" in body:
         err = body.get("error", {})
-        # Report Meta's message, never the request (which holds the token).
+        # Report Meta's message only, never the request (which holds the token).
         raise InstagramError(f"Instagram API error {resp.status_code}: {err.get('message', resp.text[:300])}")
     return body
 
 
-def check() -> str:
-    """Confirm the token works. Returns the account's username."""
-    user_id, token = _creds()
-    return _call("GET", user_id, token, fields="username").get("username", "?")
+def _user_id(token: str) -> str:
+    """IG_USER_ID if set; with Instagram Login it can be looked up from the token."""
+    uid = config.env("IG_USER_ID")
+    if uid:
+        return uid
+    if _host() != "graph.instagram.com":
+        raise InstagramError("IG_USER_ID must be set when using Facebook Login.")
+    return str(_call("GET", "me", token, fields="user_id")["user_id"])
+
+
+def check() -> tuple[str, str]:
+    """Confirm the token works. Returns (username, Instagram user id)."""
+    token = _token()
+    uid = _user_id(token)
+    return _call("GET", uid, token, fields="username").get("username", "?"), uid
 
 
 def wait_for_url(url: str, timeout: int = 90) -> None:
@@ -68,10 +90,11 @@ def wait_for_url(url: str, timeout: int = 90) -> None:
 
 def publish(image_url: str, caption: str) -> str:
     """Create a media container, wait for it, publish it. Returns the media id."""
-    user_id, token = _creds()
+    token = _token()
+    uid = _user_id(token)
     wait_for_url(image_url)
 
-    container = _call("POST", f"{user_id}/media", token, image_url=image_url, caption=caption)["id"]
+    container = _call("POST", f"{uid}/media", token, image_url=image_url, caption=caption)["id"]
 
     for _ in range(30):
         status = _call("GET", container, token, fields="status_code").get("status_code")
@@ -83,4 +106,16 @@ def publish(image_url: str, caption: str) -> str:
     else:
         raise InstagramError("Timed out waiting for Instagram to process the image.")
 
-    return _call("POST", f"{user_id}/media_publish", token, creation_id=container)["id"]
+    return _call("POST", f"{uid}/media_publish", token, creation_id=container)["id"]
+
+
+def refresh(out_file: Path) -> int:
+    """Renew a long-lived Instagram Login token (valid 60 days; must be over 24 hours old).
+    Writes the new token to out_file (never to the screen). Returns days until expiry."""
+    if _host() != "graph.instagram.com":
+        raise InstagramError("Token refresh only applies to Instagram Login tokens.")
+    body = _call("GET", "refresh_access_token", _token(), base=f"https://{_host()}",
+                 grant_type="ig_refresh_token")
+    out_file.write_text(body["access_token"])
+    out_file.chmod(0o600)
+    return int(body.get("expires_in", 0)) // 86400

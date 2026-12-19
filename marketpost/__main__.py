@@ -7,7 +7,10 @@
       Post to Instagram (needs IG_USER_ID and IG_ACCESS_TOKEN).
 
   python -m marketpost check-token
-      Confirm the Instagram token works; prints only the account's username.
+      Confirm the Instagram token works; prints the account's username and id.
+
+  python -m marketpost refresh-token --out-file new_token.txt
+      Renew a 60-day Instagram Login token; the new token goes to the file only.
 """
 from __future__ import annotations
 
@@ -102,7 +105,14 @@ def cmd_publish(args) -> int:
 
 
 def cmd_check(_args) -> int:
-    print(f"Token works for Instagram account: @{instagram.check()}")
+    username, uid = instagram.check()
+    print(f"Token works for Instagram account @{username} (user id {uid})")
+    return 0
+
+
+def cmd_refresh(args) -> int:
+    days = instagram.refresh(Path(args.out_file))
+    print(f"Token renewed; valid for about {days} more days. New token written to {args.out_file}.")
     return 0
 
 
@@ -123,6 +133,10 @@ def main(argv=None) -> int:
 
     c = sub.add_parser("check-token", help="check the Instagram token")
     c.set_defaults(func=cmd_check)
+
+    r = sub.add_parser("refresh-token", help="renew an Instagram Login token (writes it to a file)")
+    r.add_argument("--out-file", required=True)
+    r.set_defaults(func=cmd_refresh)
 
     args = p.parse_args(argv)
     try:

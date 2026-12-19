@@ -143,5 +143,6 @@ jobs:
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           IG_API_HOST: ${{ vars.IG_API_HOST }}
+          IG_API_VERSION: ${{ vars.IG_API_VERSION }}
           RAW_URL: ${{ steps.upload.outputs.raw_url }}
         run: python -m marketpost publish --image-url "$RAW_URL" --caption-file out/caption.txt

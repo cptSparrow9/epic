@@ -6,7 +6,7 @@ Every weekday at about 5:35 pm Toronto time, GitHub Actions:
 2. **News**: picks the top AI or tech headline from free RSS feeds (CNBC, The Wall Street Journal, TechCrunch, The Verge), preferring stories about one of the 5 stocks shown.
 3. **Image**: draws an eye-catching 1080×1080 JPEG: a big hook line built from the day's biggest move (e.g. "Anthropic soars ▲12.8% as AI stocks rally"), an up/down tally, a scoreboard of the stocks with bars for their % change, the headline and the sources. The background glows green on up days and red on down days. The verbs scale with the move ("edges up", "climbs", "jumps", "soars"), so the wording stays accurate.
 4. **Caption**: opens with the same hook (it's what shows in the feed), lists each stock with 🟢/🔴, adds the headline and a question to invite comments, then hashtags. It gives no buy or sell advice, and headlines that read like advice are filtered out.
-5. **Post**: in **draft mode** (the default) it opens a GitHub issue with the image and caption so you can review them, and GitHub emails you. Once auto-posting is on, it publishes to Instagram through the official Graph API.
+5. **Post**: in **draft mode** (the default) it opens a GitHub issue with the image and caption so you can review them, and GitHub emails you. Once auto-posting is on, it publishes to Instagram through Meta's official API.
 
 It skips weekends, US market holidays, and days that already have a post.
 
@@ -18,39 +18,54 @@ python3 -m venv .venv
 .venv/bin/python -m marketpost build --force   # writes out/post.jpg and out/caption.txt
 ```
 
-## One-time setup
+## One-time setup: automatic posting
 
-### 1. Instagram and Meta
+This uses Meta's **Instagram API with Instagram Login**. It doesn't need a Facebook Page.
 
-1. In the Instagram app, switch your account to **Professional** (Business or Creator).
-2. Link it to a **Facebook Page** (Instagram: Settings > Accounts Center, or Page settings > Linked accounts).
-3. At [developers.facebook.com](https://developers.facebook.com/apps), create an app (type **Business**) and add the **Instagram** product, using the *Facebook Login* option.
-4. Get an access token with these permissions: `instagram_basic`, `instagram_content_publish`, `pages_show_list`, `pages_read_engagement`.
-   - **Best:** in Meta Business Suite, create a **System User**, give it your Page and Instagram account, and generate a token for it. This kind of token doesn't expire.
-   - **Quick:** use the Graph API Explorer, then swap the token for a long-lived one. These last 60 days, so you'll need to renew it.
-5. Find your Instagram user ID: in the Graph API Explorer, run
-   `me/accounts?fields=instagram_business_account{id,username}`
-   and copy the `instagram_business_account.id`.
+### 1. Make your Instagram account Professional
+In the Instagram app: **Settings > Account type and tools > Switch to professional account**. Pick **Creator** or **Business**. It's free.
 
-Keep the token private. Don't paste it into chat or commit it.
+### 2. Create a Meta app
+1. Go to [developers.facebook.com/apps](https://developers.facebook.com/apps) and log in (create a developer account if asked).
+2. **Create app**. For the use case, choose **"Manage messaging & content on Instagram"**.
+3. In the app, open **Instagram > API setup with Instagram business login**.
 
-### 2. GitHub
+### 3. Let the app post to your account
+1. In the app, go to **App roles > Roles > Add people > Instagram tester** and enter your Instagram username.
+2. In Instagram, accept the invite: on the web, **Settings > Apps and websites > Tester invites**.
+3. Back in **API setup with Instagram business login**, click **Add account**, then **Generate token** next to your account. Log in and allow the permissions, including **instagram_business_content_publish**.
+4. Copy the token. It's a long-lived token, valid for 60 days. It is renewed automatically (step 5).
 
-1. Create a **public** repository and push this folder to it. Instagram downloads the image from a public URL, so the images on the `post-images` branch must be publicly readable. The repo holds no secrets: the token stays in GitHub Secrets.
-2. Go to **Settings > Secrets and variables > Actions**:
-   - **Secrets:** `IG_USER_ID` and `IG_ACCESS_TOKEN`.
-   - **Variables (optional):** `BRAND_NAME`, `BRAND_HANDLE` (e.g. `@yourhandle`), `HASHTAGS`.
-     - `WATCHLIST`: your own stock list, comma-separated Yahoo Finance symbols, e.g. `NVDA,AMD,MSFT,GOOGL,ANT`. A name can follow a colon (`NVDA:NVIDIA`). With 5 or fewer stocks, all of them are shown every day.
-     - `MAX_STOCKS`: how many stocks to show, from 1 to 5 (default 5). Set `IG_API_HOST` to `graph.instagram.com` only if your token comes from *Instagram Login* rather than Facebook Login.
-3. Go to **Actions > Daily AI stocks post > Run workflow** for a test run (tick *force*). A draft issue should appear under **Issues**.
+Keep the token private: don't paste it into chat, email or code.
 
-To check the token on your Mac, copy `.env.example` to `.env`, fill it in, and run `.venv/bin/python -m marketpost check-token`. It prints only the account's username.
+### 4. Add the token to GitHub
+In the repo, go to **Settings > Secrets and variables > Actions > Secrets > New repository secret**:
+- `IG_ACCESS_TOKEN`: the token from step 3.
 
-### 3. Turn on auto-posting
+You don't need your Instagram user ID; it's looked up from the token.
 
-When you're happy with the drafts, add the repository variable **`DRAFT_MODE` = `false`**. To return to drafts, delete it or set it to `true`.
+### 5. Turn on automatic token renewal
+The **Renew Instagram token** workflow renews the token on the 1st and 15th of each month and saves it back to the secret. It needs permission to update secrets:
+1. GitHub: **Settings (your profile) > Developer settings > Personal access tokens > Fine-grained tokens > Generate new token**.
+2. **Repository access:** only `epic`. **Permissions:** Repository > **Secrets: Read and write**. Choose the longest expiry you're comfortable with, and note the date.
+3. Add it to the repo as a secret named `GH_SECRETS_TOKEN`.
+4. Test it: **Actions > Renew Instagram token > Run workflow**. Run it at least a day after generating the Instagram token, because Meta only renews tokens that are over 24 hours old.
 
-To post one day by hand, run the workflow with mode **publish**.
+### 6. Test a real post
+**Actions > Daily AI stocks post > Run workflow**: set **mode** to `publish` and tick **force**. The post should appear on your Instagram within a minute or two. If it fails, the log shows Meta's error message.
+
+### 7. Turn on auto-posting
+Go to **Settings > Secrets and variables > Actions > Variables > New repository variable**: `DRAFT_MODE` = `false`.
+
+From then on, it posts by itself every weekday at about 5:35 pm Toronto time. To go back to review-first drafts, set `DRAFT_MODE` to `true`.
+
+### Optional settings (repository variables)
+- `BRAND_HANDLE` (e.g. `@yourhandle`), `BRAND_NAME`, `HASHTAGS`
+- `WATCHLIST`: your own stocks, e.g. `NVDA,AMD,MSFT,GOOGL,ANT` (5 or fewer means all are shown daily); `MAX_STOCKS` from 1 to 5
+- `IG_API_VERSION` (default `v26.0`): Meta retires each version about two years after release
+- Using Facebook Login with a Page instead? Set `IG_API_HOST` = `graph.facebook.com` and add an `IG_USER_ID` secret. Automatic renewal doesn't apply there; use a System User token, which doesn't expire.
+
+To check a token on your Mac, put it in `.env` (copy `.env.example`), then run `.venv/bin/python -m marketpost check-token`. It prints only the account's username and ID.
 
 ## Files
 
@@ -62,8 +77,9 @@ To post one day by hand, run the workflow with mode **publish**.
 | `marketpost/story.py` | The hook wording shared by image and caption |
 | `marketpost/caption.py` | Caption text |
 | `assets/fonts/` | Montserrat typeface (SIL Open Font License, see `OFL.txt`) |
-| `marketpost/instagram.py` | Graph API publishing (create container, wait, publish) |
+| `marketpost/instagram.py` | Instagram API publishing (create container, wait, publish) and token renewal |
 | `.github/workflows/daily-post.yml` | Schedule, draft or publish, and image hosting |
+| `.github/workflows/refresh-token.yml` | Renews the Instagram token twice a month |
 
 ## Notes
 

@@ -1,0 +1,47 @@
+name: Renew Instagram token
+
+# Instagram Login tokens last 60 days. Renewing every two weeks keeps the
+# token valid for as long as this runs, and saves the new one as the
+# IG_ACCESS_TOKEN secret. Needs a GH_SECRETS_TOKEN secret: a fine-grained
+# personal access token for this repo with "Secrets: Read and write".
+
+on:
+  schedule:
+    - cron: "17 14 1,15 * *"   # 1st and 15th of each month
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  renew:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Renew the token
+        env:
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          IG_API_HOST: ${{ vars.IG_API_HOST }}
+          IG_API_VERSION: ${{ vars.IG_API_VERSION }}
+        run: python -m marketpost refresh-token --out-file "$RUNNER_TEMP/ig_token"
+
+      - name: Save it as the IG_ACCESS_TOKEN secret
+        env:
+          GH_TOKEN: ${{ secrets.GH_SECRETS_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::Add a GH_SECRETS_TOKEN secret so the renewed token can be saved."
+            exit 1
+          fi
+          gh secret set IG_ACCESS_TOKEN --repo "$GITHUB_REPOSITORY" < "$RUNNER_TEMP/ig_token"
+          rm -f "$RUNNER_TEMP/ig_token"
+          echo "IG_ACCESS_TOKEN updated."

@@ -1,7 +1,7 @@
 """Command line.
 
   python -m marketpost build [--out out] [--force] [--respect-schedule]
-      Fetch prices and news, write out/post.jpg, out/caption.txt, out/meta.json.
+      Fetch AI-stock prices and tech news, write out/post.jpg, out/caption.txt, out/meta.json.
 
   python -m marketpost publish --image-url URL --caption-file out/caption.txt
       Post to Instagram (needs IG_USER_ID and IG_ACCESS_TOKEN).
@@ -35,6 +35,18 @@ def _skip(reason: str) -> int:
     return 0
 
 
+# Other names headlines use for some companies.
+ALIASES = {"GOOGL": ["Google"], "GOOG": ["Google"], "TSM": ["Taiwan Semiconductor"], "META": ["Meta"]}
+
+
+def _companies(quotes) -> list[str]:
+    names = []
+    for q in quotes:
+        names.append(q.name.split()[0])  # "Meta Platforms" -> "Meta", "Arm Holdings" -> "Arm"
+        names += ALIASES.get(q.symbol, [])
+    return names
+
+
 def cmd_build(args) -> int:
     now = datetime.now(config.TZ)
     today = now.date()
@@ -46,27 +58,34 @@ def cmd_build(args) -> int:
         if not (17 <= now.hour < 19):
             return _skip(f"outside the posting window (Toronto time {now:%H:%M})")
 
-    print("Fetching closing prices…")
-    indices = market.fetch_all()
-    for ix in indices:
-        print(f"  {ix.name}: {ix.close:,.2f} ({ix.pct:+.2f}%) as of {ix.as_of}")
+    watch = config.watchlist()
+    print(f"Fetching closing prices for {len(watch)} stocks…")
+    quotes = market.fetch_quotes(watch)
+    for q in quotes:
+        print(f"  {q.symbol:6} {q.close:>10,.2f}  {q.pct:+6.2f}%  as of {q.as_of}")
 
-    if not args.force and all(ix.as_of != today for ix in indices):
-        return _skip("both markets were closed today")
+    fresh = [q for q in quotes if q.as_of == today]
+    if fresh:
+        quotes = fresh  # drop any stock without a price for today
+    elif not args.force:
+        return _skip("the US market was closed today")
+
+    shown = market.biggest_moves(quotes, config.MAX_STOCKS)
+    print("Showing: " + ", ".join(q.symbol for q in shown))
 
     print("Fetching headlines…")
-    top = news.top_headline()
+    top = news.top_headline(_companies(shown))
     print(f"  {top.source}: {top.title}" if top else "  no suitable headline found")
 
     out = Path(args.out)
-    image.render(indices, top, today, out / "post.jpg")
-    text = caption.build(indices, top, today)
+    image.render(shown, len(quotes), top, today, out / "post.jpg")
+    text = caption.build(shown, len(quotes), top, today)
     (out / "caption.txt").write_text(text)
     meta = {
         "date": today.isoformat(),
         "stamp": now.strftime("%Y-%m-%d-%H%M"),
-        "indices": [{"name": i.name, "close": i.close, "pct": round(i.pct, 3), "as_of": i.as_of.isoformat()}
-                    for i in indices],
+        "stocks": [{"symbol": q.symbol, "name": q.name, "close": round(q.close, 2), "pct": round(q.pct, 3),
+                    "as_of": q.as_of.isoformat()} for q in shown],
         "headline": {"title": top.title, "source": top.source, "link": top.link} if top else None,
     }
     (out / "meta.json").write_text(json.dumps(meta, indent=2))

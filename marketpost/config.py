@@ -31,26 +31,56 @@ def env(name: str, default: str = "") -> str:
     return os.environ.get(name, "").strip() or default
 
 
-BRAND_NAME = env("BRAND_NAME", "Market Close")
+BRAND_NAME = env("BRAND_NAME", "AI Stocks Today")
 BRAND_HANDLE = env("BRAND_HANDLE", "")
 HASHTAGS = env(
     "HASHTAGS",
-    "#stockmarket #SP500 #TSX #investing #markets #wallstreet #baystreet #finance",
+    "#AIstocks #techstocks #stockmarket #artificialintelligence #nasdaq #semiconductors #investing",
 )
 
-# Index symbols on Yahoo Finance.
-INDICES = [
-    {"key": "spx", "name": "S&P 500", "symbol": "^GSPC", "color": "#338ced"},
-    {"key": "tsx", "name": "TSX", "symbol": "^GSPTSE", "color": "#e76624"},
-]
+# AI-related stocks to follow (Yahoo Finance symbols) and their display names.
+DEFAULT_WATCHLIST = {
+    "NVDA": "NVIDIA",
+    "MSFT": "Microsoft",
+    "GOOGL": "Alphabet",
+    "META": "Meta Platforms",
+    "AMZN": "Amazon",
+    "AMD": "AMD",
+    "AVGO": "Broadcom",
+    "TSM": "TSMC",
+    "ORCL": "Oracle",
+    "PLTR": "Palantir",
+    "ARM": "Arm Holdings",
+    "ANT": "Anthropic",
+}
 
-# Free RSS feeds for headlines: (source name, url).
+# Show at most this many stocks (the biggest moves of the day).
+MAX_STOCKS = max(1, min(5, int(env("MAX_STOCKS", "5"))))
+
+
+def watchlist() -> dict[str, str]:
+    """WATCHLIST can override the list: 'NVDA,AMD,MSFT' or 'NVDA:NVIDIA,AMD:AMD'."""
+    raw = env("WATCHLIST")
+    if not raw:
+        return dict(DEFAULT_WATCHLIST)
+    out = {}
+    for part in raw.split(","):
+        part = part.strip()
+        if not part:
+            continue
+        symbol, _, name = part.partition(":")
+        symbol = symbol.strip().upper()
+        out[symbol] = name.strip() or DEFAULT_WATCHLIST.get(symbol, symbol)
+    return out or dict(DEFAULT_WATCHLIST)
+
+
+# Free RSS feeds for tech and AI headlines: (source name, url).
 DEFAULT_FEEDS = [
+    ("CNBC", "https://www.cnbc.com/id/19854910/device/rss/rss.html"),
     ("CNBC", "https://www.cnbc.com/id/100003114/device/rss/rss.html"),
-    ("CNBC", "https://www.cnbc.com/id/20910258/device/rss/rss.html"),
-    ("The Wall Street Journal", "https://feeds.content.dowjones.io/public/rss/RSSMarketsMain"),
-    ("The Globe and Mail", "https://www.theglobeandmail.com/arc/outboundfeeds/rss/category/business/"),
-    ("CBC News", "https://www.cbc.ca/webfeed/rss/rss-business"),
+    ("The Wall Street Journal", "https://feeds.content.dowjones.io/public/rss/RSSWSJD"),
+    ("TechCrunch", "https://techcrunch.com/category/artificial-intelligence/feed/"),
+    ("The Verge", "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml"),
 ]
 
 

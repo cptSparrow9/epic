@@ -1,4 +1,4 @@
-name: Daily market post
+name: Daily AI stocks post
 
 on:
   schedule:
@@ -14,7 +14,7 @@ on:
         options: [default, draft, publish]
         default: default
       force:
-        description: "Build even if markets were closed or today's post already exists"
+        description: "Build even if the market was closed or today's post already exists"
         type: boolean
         default: false
 
@@ -74,6 +74,8 @@ jobs:
           BRAND_NAME: ${{ vars.BRAND_NAME }}
           BRAND_HANDLE: ${{ vars.BRAND_HANDLE }}
           HASHTAGS: ${{ vars.HASHTAGS }}
+          WATCHLIST: ${{ vars.WATCHLIST }}
+          MAX_STOCKS: ${{ vars.MAX_STOCKS }}
         run: |
           args="--out out"
           [ "$EVENT" = "schedule" ] && args="$args --respect-schedule"

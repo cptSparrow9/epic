@@ -1,7 +1,7 @@
-"""Closing figures for the indices, from Yahoo Finance (free, no key)."""
+"""Daily closes for the AI watchlist, from Yahoo Finance (free, no key)."""
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import date
 
 import yfinance as yf
@@ -10,15 +10,12 @@ from . import config
 
 
 @dataclass
-class IndexClose:
-    key: str
-    name: str
+class Quote:
     symbol: str
-    color: str
+    name: str
     close: float
     prev_close: float
     as_of: date  # date of the latest daily bar
-    history: list = field(default_factory=list)  # [(date, close)], about 1 month
 
     @property
     def change(self) -> float:
@@ -29,23 +26,28 @@ class IndexClose:
         return self.change / self.prev_close * 100
 
 
-def fetch_index(spec: dict) -> IndexClose:
-    df = yf.Ticker(spec["symbol"]).history(period="2mo", interval="1d", auto_adjust=False)
-    df = df.dropna(subset=["Close"])
-    if len(df) < 2:
-        raise RuntimeError(f"Not enough price data for {spec['name']} ({spec['symbol']})")
-    closes = [(ts.date(), float(c)) for ts, c in df["Close"].items()]
-    return IndexClose(
-        key=spec["key"],
-        name=spec["name"],
-        symbol=spec["symbol"],
-        color=spec["color"],
-        close=closes[-1][1],
-        prev_close=closes[-2][1],
-        as_of=closes[-1][0],
-        history=closes[-22:],  # about one month of trading days
-    )
+def fetch_quotes(watchlist: dict[str, str]) -> list[Quote]:
+    symbols = list(watchlist)
+    df = yf.download(symbols, period="1mo", interval="1d", group_by="ticker",
+                     auto_adjust=False, progress=False, threads=True)
+    quotes = []
+    for sym in symbols:
+        try:
+            closes = df[sym]["Close"].dropna()
+        except KeyError:
+            print(f"  ! no data for {sym}")
+            continue
+        if len(closes) < 2:
+            print(f"  ! not enough data for {sym}")
+            continue
+        quotes.append(Quote(sym, watchlist[sym], float(closes.iloc[-1]), float(closes.iloc[-2]),
+                            closes.index[-1].date()))
+    if not quotes:
+        raise RuntimeError("No price data for any stock in the watchlist.")
+    return quotes
 
 
-def fetch_all() -> list[IndexClose]:
-    return [fetch_index(spec) for spec in config.INDICES]
+def biggest_moves(quotes: list[Quote], n: int) -> list[Quote]:
+    """The n largest moves (up or down), shown from best to worst."""
+    top = sorted(quotes, key=lambda q: abs(q.pct), reverse=True)[:n]
+    return sorted(top, key=lambda q: q.pct, reverse=True)

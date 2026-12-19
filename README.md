@@ -1,13 +1,14 @@
-# Daily market post for Instagram
+# Daily AI stocks post for Instagram
 
 Every weekday at about 5:35 pm Toronto time, GitHub Actions:
 
-1. **News**: gets closing figures for the S&P 500 and TSX from Yahoo Finance, and picks the top market headline from free RSS feeds (CNBC, The Wall Street Journal, The Globe and Mail, CBC News).
-2. **Image**: draws a 1080×1080 JPEG with both index moves, a one-month chart, the headline and the sources.
-3. **Caption**: writes a short factual summary with hashtags. It gives no buy or sell advice, and headlines that read like advice are filtered out.
-4. **Post**: in **draft mode** (the default) it opens a GitHub issue with the image and caption so you can review them, and GitHub emails you. Once auto-posting is on, it publishes to Instagram through the official Graph API.
+1. **Stocks**: gets closing prices for a list of 12 AI stocks from Yahoo Finance (NVIDIA, Microsoft, Alphabet, Meta, Amazon, AMD, Broadcom, TSMC, Oracle, Palantir, Arm and Anthropic) and keeps the **5 biggest moves of the day**, up or down.
+2. **News**: picks the top AI or tech headline from free RSS feeds (CNBC, The Wall Street Journal, TechCrunch, The Verge), preferring stories about one of the 5 stocks shown.
+3. **Image**: draws a 1080×1080 JPEG with each stock's price and a bar for its % change, plus the headline and the sources.
+4. **Caption**: writes a short factual summary with hashtags. It gives no buy or sell advice, and headlines that read like advice are filtered out.
+5. **Post**: in **draft mode** (the default) it opens a GitHub issue with the image and caption so you can review them, and GitHub emails you. Once auto-posting is on, it publishes to Instagram through the official Graph API.
 
-It skips weekends, days when both markets are closed, and days that already have a post.
+It skips weekends, US market holidays, and days that already have a post.
 
 ## Try it on your Mac
 
@@ -38,8 +39,10 @@ Keep the token private. Don't paste it into chat or commit it.
 1. Create a **public** repository and push this folder to it. Instagram downloads the image from a public URL, so the images on the `post-images` branch must be publicly readable. The repo holds no secrets: the token stays in GitHub Secrets.
 2. Go to **Settings > Secrets and variables > Actions**:
    - **Secrets:** `IG_USER_ID` and `IG_ACCESS_TOKEN`.
-   - **Variables (optional):** `BRAND_NAME`, `BRAND_HANDLE` (e.g. `@yourhandle`), `HASHTAGS`. Set `IG_API_HOST` to `graph.instagram.com` only if your token comes from *Instagram Login* rather than Facebook Login.
-3. Go to **Actions > Daily market post > Run workflow** for a test run (tick *force*). A draft issue should appear under **Issues**.
+   - **Variables (optional):** `BRAND_NAME`, `BRAND_HANDLE` (e.g. `@yourhandle`), `HASHTAGS`.
+     - `WATCHLIST`: your own stock list, comma-separated Yahoo Finance symbols, e.g. `NVDA,AMD,MSFT,GOOGL,ANT`. A name can follow a colon (`NVDA:NVIDIA`). With 5 or fewer stocks, all of them are shown every day.
+     - `MAX_STOCKS`: how many stocks to show, from 1 to 5 (default 5). Set `IG_API_HOST` to `graph.instagram.com` only if your token comes from *Instagram Login* rather than Facebook Login.
+3. Go to **Actions > Daily AI stocks post > Run workflow** for a test run (tick *force*). A draft issue should appear under **Issues**.
 
 To check the token on your Mac, copy `.env.example` to `.env`, fill it in, and run `.venv/bin/python -m marketpost check-token`. It prints only the account's username.
 
@@ -53,8 +56,8 @@ To post one day by hand, run the workflow with mode **publish**.
 
 | Path | What it does |
 |---|---|
-| `marketpost/market.py` | Index closes and one month of history (Yahoo Finance) |
-| `marketpost/news.py` | RSS headlines, scoring and the advice filter |
+| `marketpost/market.py` | Stock closes (Yahoo Finance) and picking the biggest moves |
+| `marketpost/news.py` | Tech/AI RSS headlines, scoring and the advice filter |
 | `marketpost/image.py` | The 1080×1080 image |
 | `marketpost/caption.py` | Caption text |
 | `marketpost/instagram.py` | Graph API publishing (create container, wait, publish) |

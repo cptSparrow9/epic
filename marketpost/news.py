@@ -1,4 +1,4 @@
-"""Pick the day's top market headline from free RSS feeds."""
+"""Pick the day's top AI / tech-stock headline from free RSS feeds."""
 from __future__ import annotations
 
 import calendar
@@ -12,12 +12,14 @@ import requests
 
 from . import config
 
-# Words that suggest a story is about the overall market.
-MARKET_WORDS = {
-    "s&p": 4, "s&p 500": 5, "tsx": 5, "stocks": 3, "stock market": 4, "wall street": 4,
-    "bay street": 4, "dow": 3, "dow jones": 4, "stock": 2, "equities": 3, "nasdaq": 3, "markets": 2, "index": 1, "fed": 2,
-    "rates": 1, "inflation": 2, "earnings": 1, "bank of canada": 3, "treasury": 1,
-    "oil": 1, "close": 1, "rally": 2, "slide": 2, "selloff": 2, "sell-off": 2,
+# Words that suggest an AI or tech-stock story.
+TOPIC_WORDS = {
+    "ai": 3, "artificial intelligence": 4, "openai": 3, "chatgpt": 2, "chip": 3, "chips": 3,
+    "chipmaker": 3, "semiconductor": 3, "semiconductors": 3, "data center": 3, "data centers": 3,
+    "gpu": 3, "nasdaq": 2, "tech stocks": 4, "stock": 2, "stocks": 2, "shares": 2,
+    "market cap": 3, "earnings": 2, "revenue": 1, "ipo": 2, "valuation": 1,
+    "soars": 2, "jumps": 2, "surges": 2, "rallies": 2, "falls": 2, "slides": 2, "tumbles": 2,
+    "sinks": 2, "record": 1,
 }
 
 # Skip headlines that read like advice or clickbait, so the post never
@@ -25,6 +27,7 @@ MARKET_WORDS = {
 BLOCK_PATTERNS = [
     r"\bbuy\b", r"\bsell\b", r"should you", r"best stocks?", r"top \d+ stocks",
     r"\bpicks?\b", r"\?$", r"millionaire", r"retire", r"sponsored", r"podcast", r"live updates?",
+    r"\bdeals?\b", r"\bsale\b", r"\bcoupon",
 ]
 
 HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; marketpost/1.0)"}
@@ -47,17 +50,24 @@ def _clean(text: str) -> str:
     return text[:1].upper() + text[1:]
 
 
-def _score(title: str) -> float:
+def _has(word: str, text: str) -> bool:
+    return re.search(r"(?<![a-z0-9])" + re.escape(word) + r"(?![a-z0-9])", text) is not None
+
+
+def _score(title: str, companies: list[str]) -> float:
     t = title.lower()
     if any(re.search(p, t) for p in BLOCK_PATTERNS):
         return -1
-    return sum(w for word, w in MARKET_WORDS.items()
-               if re.search(r"(?<![a-z])" + re.escape(word) + r"(?![a-z])", t))
+    score = sum(w for word, w in TOPIC_WORDS.items() if _has(word, t))
+    # Strong bonus for naming a stock that is in today's post.
+    score += sum(6 for c in companies if _has(c.lower(), t))
+    return score
 
 
 def fetch_headlines(max_age_hours: float = 24) -> list[Headline]:
     now = time.time()
     found: list[Headline] = []
+    seen = set()
     for source, url in config.feeds():
         try:
             resp = requests.get(url, headers=HEADERS, timeout=15)
@@ -69,19 +79,24 @@ def fetch_headlines(max_age_hours: float = 24) -> list[Headline]:
         for entry in feed.entries:
             title = _clean(entry.get("title", ""))
             parsed = entry.get("published_parsed") or entry.get("updated_parsed")
-            if not title or not parsed:
+            if not title or not parsed or title in seen:
                 continue
             published = calendar.timegm(parsed)
             if now - published > max_age_hours * 3600:
                 continue
-            found.append(Headline(title, source, entry.get("link", ""), published, _score(title)))
+            seen.add(title)
+            found.append(Headline(title, source, entry.get("link", ""), published))
     return found
 
 
-def top_headline() -> Headline | None:
-    items = [h for h in fetch_headlines() if h.score > 0 and 20 <= len(h.title) <= 140]
+def top_headline(companies: list[str]) -> Headline | None:
+    """companies: names and tickers of the stocks shown, to favour stories about them."""
+    items = []
+    for h in fetch_headlines():
+        h.score = _score(h.title, companies)
+        if h.score > 0 and 20 <= len(h.title) <= 140:
+            items.append(h)
     if not items:
         return None
-    # Highest market relevance first, then most recent.
     items.sort(key=lambda h: (h.score, h.published), reverse=True)
     return items[0]

@@ -4,8 +4,8 @@ Every weekday at about 5:35 pm Toronto time, GitHub Actions:
 
 1. **Stocks**: gets closing prices for a list of 12 AI stocks from Yahoo Finance (NVIDIA, Microsoft, Alphabet, Meta, Amazon, AMD, Broadcom, TSMC, Oracle, Palantir, Arm and Anthropic) and keeps the **5 biggest moves of the day**, up or down.
 2. **News**: picks the top AI or tech headline from free RSS feeds (CNBC, The Wall Street Journal, TechCrunch, The Verge), preferring stories about one of the 5 stocks shown.
-3. **Image**: draws a 1080×1080 JPEG with each stock's price and a bar for its % change, plus the headline and the sources.
-4. **Caption**: writes a short factual summary with hashtags. It gives no buy or sell advice, and headlines that read like advice are filtered out.
+3. **Image**: draws an eye-catching 1080×1080 JPEG: a big hook line built from the day's biggest move (e.g. "Anthropic soars ▲12.8% as AI stocks rally"), an up/down tally, a scoreboard of the stocks with bars for their % change, the headline and the sources. The background glows green on up days and red on down days. The verbs scale with the move ("edges up", "climbs", "jumps", "soars"), so the wording stays accurate.
+4. **Caption**: opens with the same hook (it's what shows in the feed), lists each stock with 🟢/🔴, adds the headline and a question to invite comments, then hashtags. It gives no buy or sell advice, and headlines that read like advice are filtered out.
 5. **Post**: in **draft mode** (the default) it opens a GitHub issue with the image and caption so you can review them, and GitHub emails you. Once auto-posting is on, it publishes to Instagram through the official Graph API.
 
 It skips weekends, US market holidays, and days that already have a post.
@@ -59,7 +59,9 @@ To post one day by hand, run the workflow with mode **publish**.
 | `marketpost/market.py` | Stock closes (Yahoo Finance) and picking the biggest moves |
 | `marketpost/news.py` | Tech/AI RSS headlines, scoring and the advice filter |
 | `marketpost/image.py` | The 1080×1080 image |
+| `marketpost/story.py` | The hook wording shared by image and caption |
 | `marketpost/caption.py` | Caption text |
+| `assets/fonts/` | Montserrat typeface (SIL Open Font License, see `OFL.txt`) |
 | `marketpost/instagram.py` | Graph API publishing (create container, wait, publish) |
 | `.github/workflows/daily-post.yml` | Schedule, draft or publish, and image hosting |
 

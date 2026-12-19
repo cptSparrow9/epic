@@ -1,122 +1,251 @@
-"""Draw the 1080x1080 post image."""
+"""Draw the 1080x1080 post image.
+
+Everything is drawn at 2x and scaled down, for smooth edges.
+"""
 from __future__ import annotations
 
 import textwrap
 from datetime import date
 from pathlib import Path
 
-import matplotlib  # only used for its bundled DejaVu fonts
-from PIL import Image, ImageDraw, ImageFont
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-from . import config
+from . import config, story
 from .market import Quote
 from .news import Headline
 
 SIZE = 1080
+SC = 2                      # supersampling factor
 PAD = 72
+W = SIZE - 2 * PAD          # content width
 
-BG = "#12161c"
-CARD = "#1c222b"
-TEXT = "#efefef"
-TEXT_2 = "#9c9c9c"
-ZERO = "#4a525e"
-UP = "#0aac23"
-DOWN = "#eb6263"
+# Palette
+BG_TOP = (9, 12, 28)        # deep navy
+BG_BOTTOM = (30, 16, 72)    # indigo-violet
+TEXT = (245, 247, 255)
+TEXT_2 = (168, 176, 200)
+TEXT_3 = (120, 128, 156)
+VIOLET = (139, 124, 255)
+UP = (46, 232, 138)         # neon green
+DOWN = (255, 92, 108)       # coral red
 
-_FONT_DIR = Path(matplotlib.get_data_path()) / "fonts" / "ttf"
-
-
-def font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont:
-    name = "DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf"
-    return ImageFont.truetype(str(_FONT_DIR / name), size)
+FONT_DIR = config.ROOT / "assets" / "fonts"
 
 
-def _pct_label(q: Quote) -> str:
-    arrow = "▲" if q.pct >= 0 else "▼"
-    return f"{arrow} {abs(q.pct):.2f}%"
+def F(weight: str, size: int) -> ImageFont.FreeTypeFont:
+    return ImageFont.truetype(str(FONT_DIR / f"Montserrat-{weight}.ttf"), size * SC)
 
 
-def _rows(d: ImageDraw.ImageDraw, quotes: list[Quote], top: int, row_h: int, gap: int) -> int:
-    """One row per stock: name, close, and a bar for today's % change from a zero line."""
+def s(*vals):
+    """Scale 1080-space coordinates to the 2x canvas."""
+    return tuple(round(v * SC) for v in vals) if len(vals) > 1 else round(vals[0] * SC)
+
+
+def rgba(c, a: int):
+    return (*c, a)
+
+
+# ---------- background ----------
+
+def _background() -> Image.Image:
+    n = SIZE * SC
+    yy, xx = np.mgrid[0:n, 0:n].astype(np.float32) / n
+    t = np.clip(0.65 * yy + 0.35 * xx, 0, 1)[..., None]
+    arr = (np.array(BG_TOP) * (1 - t) + np.array(BG_BOTTOM) * t).astype(np.uint8)
+    img = Image.fromarray(arr, "RGB").convert("RGBA")
+
+    # Subtle dot grid for a "tech" texture.
+    dots = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(dots)
+    step = 36
+    for y in range(step // 2, SIZE, step):
+        for x in range(step // 2, SIZE, step):
+            d.ellipse(s(x - 1.4, y - 1.4, x + 1.4, y + 1.4), fill=(255, 255, 255, 16))
+    return Image.alpha_composite(img, dots)
+
+
+def _glow(img: Image.Image, center, radius: int, color, alpha: int) -> Image.Image:
+    layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    cx, cy = center
+    ImageDraw.Draw(layer).ellipse(s(cx - radius, cy - radius, cx + radius, cy + radius), fill=rgba(color, alpha))
+    layer = layer.filter(ImageFilter.GaussianBlur(s(radius * 0.45)))
+    return Image.alpha_composite(img, layer)
+
+
+# ---------- small drawing helpers ----------
+
+def _arrow(d: ImageDraw.ImageDraw, x: float, cy: float, size: float, up: bool, fill) -> float:
+    """Draw a solid triangle; return its width."""
+    w, h = size, size * 0.86
+    if up:
+        pts = [(x, cy + h / 2), (x + w, cy + h / 2), (x + w / 2, cy - h / 2)]
+    else:
+        pts = [(x, cy - h / 2), (x + w, cy - h / 2), (x + w / 2, cy + h / 2)]
+    d.polygon([s(px, py) for px, py in pts], fill=fill)
+    return w
+
+
+def _tw(d: ImageDraw.ImageDraw, text: str, f) -> float:
+    return d.textlength(text, font=f) / SC
+
+
+def _fit(d, text: str, weight: str, max_size: int, max_w: float, min_size: int = 30):
+    size = max_size
+    while size > min_size and _tw(d, text, F(weight, size)) > max_w:
+        size -= 2
+    return F(weight, size), size
+
+
+def _spaced(d, xy, text: str, f, fill, spacing: float) -> float:
+    """Letter-spaced text (for small caps labels). Returns width."""
+    x, y = xy
+    for ch in text:
+        d.text(s(x, y), ch, font=f, fill=fill)
+        x += _tw(d, ch, f) + spacing
+    return x - xy[0] - spacing
+
+
+# ---------- sections ----------
+
+def _header(d, day: date) -> None:
+    f = F("Bold", 17)
+    label = config.BRAND_NAME.upper()
+    lw = sum(_tw(d, ch, f) + 2.2 for ch in label) - 2.2
+    x0, y0 = PAD, 64
+    d.rounded_rectangle(s(x0, y0, x0 + lw + 58, y0 + 40), radius=s(20), fill=rgba(VIOLET, 38),
+                        outline=rgba(VIOLET, 140), width=s(1.5))
+    d.ellipse(s(x0 + 18, y0 + 14, x0 + 30, y0 + 26), fill=rgba(VIOLET, 255))
+    _spaced(d, (x0 + 40, y0 + 10), label, f, TEXT, 2.2)
+
+    df = F("SemiBold", 21)
+    txt = day.strftime("%a, %b %-d, %Y").upper()
+    d.text(s(SIZE - PAD - _tw(d, txt, df), y0 + 9), txt, font=df, fill=TEXT_2)
+
+
+def _hook(d, quotes: list[Quote]) -> int:
+    subject, figure, mood_line = story.hook(quotes)
+    lead = story.leader(quotes)
+    color = UP if lead.pct >= 0 else DOWN
+
+    y = 132
+    f1, size1 = _fit(d, subject, "Black", 74, W)
+    d.text(s(PAD, y), subject, font=f1, fill=TEXT)
+    y += size1 * 1.12
+
+    # Giant figure with arrow, in the move's colour.
+    fbig = F("Black", 132)
+    aw = _arrow(d, PAD + 4, y + 70, 62, lead.pct >= 0, rgba(color, 255))
+    d.text(s(PAD + aw + 26, y - 6), figure, font=fbig, fill=color)
+
+    # Tally chip to the right of the figure.
+    ups, downs = story.tally(quotes)
+    cf = F("Bold", 22)
+    chip_y = y + 34
+    parts = [(f"{ups} up", UP, True), (f"{downs} down", DOWN, False)]
+    chip_w = 34 + sum(_tw(d, t, cf) + 40 for t, _, _ in parts) + 10
+    cx0 = SIZE - PAD - chip_w
+    d.rounded_rectangle(s(cx0, chip_y, SIZE - PAD, chip_y + 56), radius=s(28),
+                        fill=(255, 255, 255, 18), outline=(255, 255, 255, 46), width=s(1.5))
+    x = cx0 + 24
+    for t, c, up in parts:
+        x += _arrow(d, x, chip_y + 28, 18, up, rgba(c, 255)) + 10
+        d.text(s(x, chip_y + 14), t, font=cf, fill=TEXT)
+        x += _tw(d, t, cf) + 28
+    y += 150
+
+    mf, _ = _fit(d, mood_line, "SemiBold", 34, W)
+    d.text(s(PAD, y), mood_line, font=mf, fill=TEXT_2)
+    return int(y + 66)
+
+
+def _scoreboard(d, quotes: list[Quote], top: int) -> int:
+    lead = story.leader(quotes)
+    row_h = {5: 80, 4: 96}.get(len(quotes), 112)  # taller rows when fewer stocks
+    gap = 10 if len(quotes) == 5 else 14
     x0, x1 = PAD, SIZE - PAD
-    bar_x0, bar_x1 = x0 + 440, x1 - 28          # bar zone inside each row
-    label_room = 150
-    # Put the zero line where the data needs it: left if every stock rose,
-    # right if every stock fell, in proportion on a mixed day.
+    bar_x0, bar_x1 = x0 + 410, x1 - 24
+    label_room = 132
     pos_max = max(max(q.pct for q in quotes), 0)
     neg_max = max(-min(q.pct for q in quotes), 0)
     room_l = label_room if neg_max > 0 else 0
     room_r = label_room if pos_max > 0 else 0
-    usable = (bar_x1 - bar_x0) - room_l - room_r
-    px_per_pct = usable / ((pos_max + neg_max) or 1)
-    mid = round(bar_x0 + room_l + neg_max * px_per_pct)
+    px_per_pct = ((bar_x1 - bar_x0) - room_l - room_r) / ((pos_max + neg_max) or 1)
+    mid = bar_x0 + room_l + neg_max * px_per_pct
 
-    lf, pf, tf, nf = font(26, bold=True), font(30, bold=True), font(34, bold=True), font(20)
+    tf, nf, pf, lf = F("ExtraBold", 28), F("Medium", 17), F("Bold", 25), F("Bold", 23)
     y = top
     for q in quotes:
-        d.rounded_rectangle((x0, y, x1, y + row_h), radius=20, fill=CARD)
-        cy = y + row_h // 2
-        d.text((x0 + 28, cy - 34), q.symbol, font=tf, fill=TEXT)
-        d.text((x0 + 28, cy + 8), q.name, font=nf, fill=TEXT_2)
+        up = q.pct >= 0
+        color = UP if up else DOWN
+        is_lead = q is lead
+        d.rounded_rectangle(s(x0, y, x1, y + row_h), radius=s(22),
+                            fill=(255, 255, 255, 24 if is_lead else 14),
+                            outline=rgba(color, 200) if is_lead else (255, 255, 255, 34), width=s(2 if is_lead else 1.2))
+        cy = y + row_h / 2
+        d.text(s(x0 + 26, cy - 31), q.symbol, font=tf, fill=TEXT)
+        d.text(s(x0 + 26, cy + 5), q.name, font=nf, fill=TEXT_3)
         price = f"${q.close:,.2f}"
-        d.text((x0 + 400 - d.textlength(price, font=pf), cy - 18), price, font=pf, fill=TEXT)
+        d.text(s(x0 + 372 - _tw(d, price, pf), cy - 16), price, font=pf, fill=TEXT)
 
-        # Zero line, then the bar (rounded end away from zero), then the value in text colour.
-        d.line((mid, y + 18, mid, y + row_h - 18), fill=ZERO, width=2)
-        length = max(4, round(abs(q.pct) * px_per_pct))
-        label = _pct_label(q)
-        lw = d.textlength(label, font=lf)
-        if q.pct >= 0:
-            d.rounded_rectangle((mid, cy - 14, mid + length, cy + 14), radius=4, fill=UP)
-            d.text((mid + length + 12, cy - 16), label, font=lf, fill=TEXT)
+        d.line(s(mid, y + 16, mid, y + row_h - 16), fill=(255, 255, 255, 60), width=s(1.5))
+        length = max(6, abs(q.pct) * px_per_pct)
+        label = f"{abs(q.pct):.2f}%"
+        lw = 16 + 8 + _tw(d, label, lf)
+        if up:
+            d.rounded_rectangle(s(mid, cy - 13, mid + length, cy + 13), radius=s(13), fill=rgba(color, 255))
+            lx = mid + length + 14
         else:
-            d.rounded_rectangle((mid - length, cy - 14, mid, cy + 14), radius=4, fill=DOWN)
-            d.text((mid - length - 12 - lw, cy - 16), label, font=lf, fill=TEXT)
+            d.rounded_rectangle(s(mid - length, cy - 13, mid, cy + 13), radius=s(13), fill=rgba(color, 255))
+            lx = mid - length - 14 - lw
+        _arrow(d, lx, cy, 16, up, rgba(color, 255))
+        d.text(s(lx + 24, cy - 15), label, font=lf, fill=TEXT)
         y += row_h + gap
-    return y
+    return y - gap
+
+
+def _news(d, headline: Headline, top: int) -> None:
+    y = top + 26
+    lf = F("Bold", 16)
+    w = _spaced(d, (PAD, y), "IN THE NEWS", lf, VIOLET, 2.4)
+    d.text(s(PAD + w + 14, y), f"·  {headline.source.upper()}", font=lf, fill=TEXT_3)
+    y += 32
+    hf = F("Bold", 29)
+    wrapped = textwrap.wrap(headline.title, width=52)
+    lines = wrapped[:2]
+    if len(wrapped) > 2:
+        lines[-1] = lines[-1].rstrip(" .,;:") + "…"
+    for line in lines:
+        d.text(s(PAD, y), line, font=hf, fill=TEXT)
+        y += 38
+
+
+def _footer(d) -> None:
+    f = F("Medium", 16)
+    y = SIZE - 52
+    d.text(s(PAD, y), "Prices: Yahoo Finance  ·  For information only, not financial advice", font=f, fill=TEXT_3)
+    if config.BRAND_HANDLE:
+        hf = F("Bold", 18)
+        d.text(s(SIZE - PAD - _tw(d, config.BRAND_HANDLE, hf), y - 1), config.BRAND_HANDLE, font=hf, fill=TEXT)
 
 
 def render(quotes: list[Quote], tracked: int, headline: Headline | None, day: date, out: Path) -> Path:
-    img = Image.new("RGB", (SIZE, SIZE), BG)
-    d = ImageDraw.Draw(img)
+    lead = story.leader(quotes)
+    img = _background()
+    img = _glow(img, (860, 250), 330, UP if lead.pct >= 0 else DOWN, 70)
+    img = _glow(img, (120, 980), 300, VIOLET, 55)
 
-    # Header
-    d.text((PAD, PAD), config.BRAND_NAME, font=font(40, bold=True), fill=TEXT)
-    date_txt = day.strftime("%a, %b %-d, %Y")
-    f = font(28)
-    d.text((SIZE - PAD - d.textlength(date_txt, font=f), PAD + 8), date_txt, font=f, fill=TEXT_2)
-    if len(quotes) < tracked:
-        sub = f"Biggest moves at the close among {tracked} AI stocks"
-    else:
-        sub = "AI stocks at the close"
-    d.text((PAD, PAD + 54), sub, font=font(26), fill=TEXT_2)
-
-    # Stock rows
-    y = _rows(d, quotes, top=186, row_h=104, gap=12)
-
-    # Headline
+    layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    _header(d, day)
+    y = _hook(d, quotes)
+    y = _scoreboard(d, quotes, y)
     if headline:
-        y += 28
-        d.text((PAD, y), "IN THE NEWS", font=font(22, bold=True), fill=TEXT_2)
-        y += 38
-        hf = font(34, bold=True)
-        wrapped = textwrap.wrap(headline.title, width=46)
-        lines = wrapped[:3]
-        if len(wrapped) > 3:
-            lines[-1] = lines[-1].rstrip(" .,;:") + "…"
-        for line in lines:
-            d.text((PAD, y), line, font=hf, fill=TEXT)
-            y += 44
-        d.text((PAD, y + 6), f"Source: {headline.source}", font=font(22), fill=TEXT_2)
-
-    # Footer
-    src = "Prices: Yahoo Finance · For information only, not financial advice"
-    d.text((PAD, SIZE - PAD + 12), src, font=font(19), fill=TEXT_2)
-    if config.BRAND_HANDLE:
-        hf = font(19, bold=True)
-        d.text((SIZE - PAD - d.textlength(config.BRAND_HANDLE, font=hf), SIZE - PAD + 12),
-               config.BRAND_HANDLE, font=hf, fill=TEXT_2)
+        _news(d, headline, y)
+    _footer(d)
+    img = Image.alpha_composite(img, layer)
 
     out.parent.mkdir(parents=True, exist_ok=True)
-    img.save(out, "JPEG", quality=92)  # Instagram's API accepts JPEG only
+    final = img.convert("RGB").resize((SIZE, SIZE), Image.LANCZOS)
+    final.save(out, "JPEG", quality=94)  # Instagram's API accepts JPEG only
     return out

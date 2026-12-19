@@ -1,30 +1,47 @@
-"""Write a short, factual caption. No predictions, no buy or sell advice."""
+"""Write a catchy but factual caption. No predictions, no buy or sell advice."""
 from __future__ import annotations
 
 from datetime import date
 
-from . import config
+from . import config, story
 from .market import Quote
 from .news import Headline
 
 
+def _emoji(q: Quote) -> str:
+    lead_icon = "🚀" if q.pct >= 8 else "🔻" if q.pct <= -8 else ""
+    dot = "🟢" if q.pct > 0 else "🔴" if q.pct < 0 else "⚪"
+    return lead_icon or dot
+
+
 def _line(q: Quote) -> str:
     if abs(q.pct) < 0.005:
-        return f"{q.name} ({q.symbol}): flat at ${q.close:,.2f}"
-    word = "up" if q.change > 0 else "down"
-    return f"{q.name} ({q.symbol}): {word} {abs(q.pct):.2f}% to ${q.close:,.2f}"
+        return f"⚪ {q.name} ${q.symbol}: flat at ${q.close:,.2f}"
+    sign = "+" if q.pct > 0 else "−"
+    return f"{_emoji(q)} {q.name} ${q.symbol}: {sign}{abs(q.pct):.2f}% to ${q.close:,.2f}"
 
 
 def build(quotes: list[Quote], tracked: int, headline: Headline | None, day: date) -> str:
-    parts = [f"AI stocks at the close, {day.strftime('%A, %B %-d, %Y')}", ""]
+    subject, figure, mood_line = story.hook(quotes)
+    lead = story.leader(quotes)
+    icon = "🚀" if lead.pct >= 4 else "📈" if lead.pct >= 0 else "📉"
+    sign = "+" if lead.pct >= 0 else "−"
+
+    # The first line is what people see in the feed, so it carries the hook.
+    parts = [f"{icon} {subject} {sign}{figure} {mood_line}", ""]
     if len(quotes) < tracked:
-        parts += [f"The {len(quotes)} biggest moves today among the {tracked} AI stocks we follow:", ""]
+        parts += [f"Today's {len(quotes)} biggest AI-stock moves ({day.strftime('%b %-d')}):"]
+    else:
+        parts += [f"AI stocks at the close ({day.strftime('%b %-d')}):"]
     parts += [_line(q) for q in quotes]
     if headline:
-        parts += ["", f"In the news: {headline.title} ({headline.source})"]
+        parts += ["", f"📰 In the news: {headline.title} ({headline.source})"]
     parts += [
         "",
-        "Closing prices from Yahoo Finance. This post is for information only and is not investment advice.",
+        "💬 Which move surprised you most? Tell us in the comments.",
+        "🔔 Follow for the AI-stock wrap every weekday after the close.",
+        "",
+        "Closing prices from Yahoo Finance. For information only, not investment advice.",
         "",
         config.HASHTAGS,
     ]

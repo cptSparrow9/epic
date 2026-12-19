@@ -134,3 +134,15 @@ dist
 .yarn/build-state.yml
 .yarn/install-state.gz
 .pnp.*
+
+# --- marketpost ---
+# Secrets: never commit these
+.env
+*.secret
+
+# Local output and tooling
+out/
+.venv/
+__pycache__/
+*.pyc
+.DS_Store

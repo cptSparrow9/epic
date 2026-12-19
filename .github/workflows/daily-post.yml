@@ -1,0 +1,145 @@
+name: Daily market post
+
+on:
+  schedule:
+    # 5:35 pm Toronto: 21:35 UTC in summer (EDT), 22:35 UTC in winter (EST).
+    # Both run; the build step skips whichever one is outside 5-7 pm local time.
+    - cron: "35 21 * * 1-5"
+    - cron: "35 22 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "draft = send to me for review, publish = post to Instagram, default = use the DRAFT_MODE variable"
+        type: choice
+        options: [default, draft, publish]
+        default: default
+      force:
+        description: "Build even if markets were closed or today's post already exists"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write   # push images to the post-images branch
+  issues: write     # open the draft-review issue
+
+concurrency:
+  group: daily-post
+  cancel-in-progress: false
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Choose draft or publish
+        id: mode
+        env:
+          INPUT_MODE: ${{ inputs.mode }}
+          DRAFT_MODE: ${{ vars.DRAFT_MODE }}
+        run: |
+          if [ "$INPUT_MODE" = "publish" ]; then mode=publish
+          elif [ "$INPUT_MODE" = "draft" ]; then mode=draft
+          elif [ "$DRAFT_MODE" = "false" ]; then mode=publish
+          else mode=draft
+          fi
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+          echo "Mode: $mode"
+
+      - name: Skip if today's post already exists
+        id: dedupe
+        if: inputs.force != true
+        run: |
+          today=$(TZ=America/Toronto date +%F)
+          if git fetch --depth=1 origin post-images 2>/dev/null \
+             && git ls-tree --name-only FETCH_HEAD posts/ | grep -q "posts/$today"; then
+            echo "Already made a post for $today."
+            echo "done=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build image and caption
+        id: build
+        if: steps.dedupe.outputs.done != 'true'
+        env:
+          EVENT: ${{ github.event_name }}
+          FORCE: ${{ inputs.force }}
+          BRAND_NAME: ${{ vars.BRAND_NAME }}
+          BRAND_HANDLE: ${{ vars.BRAND_HANDLE }}
+          HASHTAGS: ${{ vars.HASHTAGS }}
+        run: |
+          args="--out out"
+          [ "$EVENT" = "schedule" ] && args="$args --respect-schedule"
+          [ "$FORCE" = "true" ] && args="$args --force"
+          python -m marketpost build $args
+
+      - name: Keep a copy as a workflow artifact
+        if: steps.build.outputs.skip == 'false'
+        uses: actions/upload-artifact@v4
+        with:
+          name: post-${{ steps.build.outputs.stamp }}
+          path: out/
+
+      - name: Upload image to the post-images branch
+        id: upload
+        if: steps.build.outputs.skip == 'false'
+        env:
+          STAMP: ${{ steps.build.outputs.stamp }}
+          MODE: ${{ steps.mode.outputs.mode }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin post-images >/dev/null; then
+            git fetch --depth=1 origin post-images
+            git worktree add ../imgs FETCH_HEAD
+            cd ../imgs && git switch -C post-images
+          else
+            git worktree add --orphan -b post-images ../imgs
+            cd ../imgs
+          fi
+          mkdir -p posts
+          cp "$GITHUB_WORKSPACE/out/post.jpg" "posts/$STAMP.jpg"
+          cp "$GITHUB_WORKSPACE/out/caption.txt" "posts/$STAMP.txt"
+          git add posts
+          git commit -m "Post image $STAMP ($MODE)"
+          git push origin post-images
+          echo "raw_url=https://raw.githubusercontent.com/$GITHUB_REPOSITORY/post-images/posts/$STAMP.jpg" >> "$GITHUB_OUTPUT"
+          echo "view_url=https://github.com/$GITHUB_REPOSITORY/blob/post-images/posts/$STAMP.jpg?raw=true" >> "$GITHUB_OUTPUT"
+
+      - name: Draft mode - send the post to me for review
+        if: steps.build.outputs.skip == 'false' && steps.mode.outputs.mode == 'draft'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STAMP: ${{ steps.build.outputs.stamp }}
+          VIEW_URL: ${{ steps.upload.outputs.view_url }}
+        run: |
+          {
+            echo "Draft Instagram post. It has **not** been published."
+            echo
+            echo "![post]($VIEW_URL)"
+            echo
+            echo "**Caption**"
+            echo
+            echo '```'
+            cat out/caption.txt
+            echo '```'
+            echo
+            echo "To publish posts automatically, set the repository variable DRAFT_MODE to false."
+          } > body.md
+          gh issue create --title "Draft post $STAMP" --body-file body.md
+
+      - name: Publish to Instagram
+        if: steps.build.outputs.skip == 'false' && steps.mode.outputs.mode == 'publish'
+        env:
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          IG_API_HOST: ${{ vars.IG_API_HOST }}
+          RAW_URL: ${{ steps.upload.outputs.raw_url }}
+        run: python -m marketpost publish --image-url "$RAW_URL" --caption-file out/caption.txt

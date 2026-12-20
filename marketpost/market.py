@@ -1,10 +1,12 @@
-"""Closes for the AI watchlist, from Yahoo Finance (free, no key)."""
+"""Prices for a theme's assets, from Yahoo Finance (free, no key)."""
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 
 import yfinance as yf
+
+from .themes import Asset
 
 
 @dataclass(frozen=True)
@@ -19,6 +21,7 @@ class Period:
 DAY = Period("day", 1, "DAILY CLOSE", "today", 1.0)
 WEEK = Period("week", 5, "WEEK IN REVIEW", "this week", 2.0)
 MONTH = Period("month", 21, "MONTH IN REVIEW", "over the past month", 3.0)
+H24 = Period("day", 24, "24H MOVES", "in 24 hours", 1.0)  # crypto: rolling 24 hours
 
 
 @dataclass
@@ -26,9 +29,10 @@ class Quote:
     symbol: str
     name: str
     close: float
-    prev_close: float  # close at the start of the period
-    as_of: date        # date of the latest daily bar
+    prev_close: float  # price at the start of the period
+    as_of: date        # date of the latest bar
     since: date        # date of the starting bar
+    ticker: str = ""
 
     @property
     def change(self) -> float:
@@ -39,25 +43,58 @@ class Quote:
         return self.change / self.prev_close * 100
 
 
-def fetch_quotes(watchlist: dict[str, str], bars: int = 1) -> list[Quote]:
-    symbols = list(watchlist)
-    df = yf.download(symbols, period="3mo", interval="1d", group_by="ticker",
+def fmt_price(value: float, currency: str = "$") -> str:
+    """$452.15, $46,225.28, $0.7780, $0.04912."""
+    if value >= 1:
+        return f"{currency}{value:,.2f}"
+    if value >= 0.01:
+        return f"{currency}{value:.4f}"
+    return f"{currency}{value:.6f}"
+
+
+def _closes(df, symbol: str):
+    try:
+        return df[symbol]["Close"].dropna()
+    except KeyError:
+        return None
+
+
+def fetch_quotes(assets: list[Asset], bars: int = 1) -> list[Quote]:
+    """Daily closes: change over the last `bars` trading days."""
+    df = yf.download([a.symbol for a in assets], period="3mo", interval="1d", group_by="ticker",
                      auto_adjust=False, progress=False, threads=True)
     quotes = []
-    for sym in symbols:
-        try:
-            closes = df[sym]["Close"].dropna()
-        except KeyError:
-            print(f"  ! no data for {sym}")
-            continue
-        if len(closes) < 2:
-            print(f"  ! not enough data for {sym}")
+    for a in assets:
+        closes = _closes(df, a.symbol)
+        if closes is None or len(closes) < 2:
+            print(f"  ! no data for {a.symbol}")
             continue
         start = max(0, len(closes) - 1 - bars)  # newer listings use what they have
-        quotes.append(Quote(sym, watchlist[sym], float(closes.iloc[-1]), float(closes.iloc[start]),
-                            closes.index[-1].date(), closes.index[start].date()))
+        quotes.append(Quote(a.symbol, a.name, float(closes.iloc[-1]), float(closes.iloc[start]),
+                            closes.index[-1].date(), closes.index[start].date(), a.ticker))
     if not quotes:
-        raise RuntimeError("No price data for any stock in the watchlist.")
+        raise RuntimeError("No price data for any asset in the list.")
+    return quotes
+
+
+def fetch_24h(assets: list[Asset]) -> list[Quote]:
+    """Crypto: latest hourly price versus the price 24 hours earlier."""
+    df = yf.download([a.symbol for a in assets], period="5d", interval="1h", group_by="ticker",
+                     auto_adjust=False, progress=False, threads=True)
+    quotes = []
+    for a in assets:
+        closes = _closes(df, a.symbol)
+        if closes is None or len(closes) < 25:
+            print(f"  ! not enough hourly data for {a.symbol}")
+            continue
+        last_ts = closes.index[-1]
+        earlier = closes[closes.index <= last_ts - timedelta(hours=24)]
+        if earlier.empty:
+            continue
+        quotes.append(Quote(a.symbol, a.name, float(closes.iloc[-1]), float(earlier.iloc[-1]),
+                            last_ts.date(), earlier.index[-1].date(), a.ticker))
+    if not quotes:
+        raise RuntimeError("No price data for any asset in the list.")
     return quotes
 
 

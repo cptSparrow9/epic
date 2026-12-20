@@ -1,4 +1,4 @@
-"""Pick the day's top AI / tech-stock headline from free RSS feeds."""
+"""Pick the day's top headline for a theme from free RSS feeds."""
 from __future__ import annotations
 
 import calendar
@@ -10,16 +10,14 @@ from dataclasses import dataclass
 import feedparser
 import requests
 
-from . import config
+from .themes import AI, Theme
 
-# Words that suggest an AI or tech-stock story.
-TOPIC_WORDS = {
-    "ai": 3, "artificial intelligence": 4, "openai": 3, "chatgpt": 2, "chip": 3, "chips": 3,
-    "chipmaker": 3, "semiconductor": 3, "semiconductors": 3, "data center": 3, "data centers": 3,
-    "gpu": 3, "nasdaq": 2, "tech stocks": 4, "stock": 2, "stocks": 2, "shares": 2,
-    "market cap": 3, "earnings": 2, "revenue": 1, "ipo": 2, "valuation": 1,
+# Words that suggest a market-moving story, for every theme; each theme adds its own.
+MARKET_WORDS = {
+    "stock": 2, "stocks": 2, "shares": 2, "market cap": 3, "earnings": 2, "revenue": 1,
+    "profit": 1, "ipo": 2, "valuation": 1, "price": 1, "prices": 1,
     "soars": 2, "jumps": 2, "surges": 2, "rallies": 2, "falls": 2, "slides": 2, "tumbles": 2,
-    "sinks": 2, "record": 1,
+    "sinks": 2, "plunges": 2, "record": 1,
 }
 
 # Skip headlines that read like advice or clickbait, so the post never
@@ -54,21 +52,22 @@ def _has(word: str, text: str) -> bool:
     return re.search(r"(?<![a-z0-9])" + re.escape(word) + r"(?![a-z0-9])", text) is not None
 
 
-def _score(title: str, companies: list[str]) -> float:
+def _score(title: str, companies: list[str], theme: Theme = AI) -> float:
     t = title.lower()
     if any(re.search(p, t) for p in BLOCK_PATTERNS):
         return -1
-    score = sum(w for word, w in TOPIC_WORDS.items() if _has(word, t))
+    words = {**MARKET_WORDS, **theme.topic_words}
+    score = sum(w for word, w in words.items() if _has(word, t))
     # Strong bonus for naming a stock that is in today's post.
     score += sum(6 for c in companies if _has(c.lower(), t))
     return score
 
 
-def fetch_headlines(max_age_hours: float = 24) -> list[Headline]:
+def fetch_headlines(feeds, max_age_hours: float = 24) -> list[Headline]:
     now = time.time()
     found: list[Headline] = []
     seen = set()
-    for source, url in config.feeds():
+    for source, url in feeds:
         try:
             resp = requests.get(url, headers=HEADERS, timeout=15)
             resp.raise_for_status()
@@ -89,14 +88,14 @@ def fetch_headlines(max_age_hours: float = 24) -> list[Headline]:
     return found
 
 
-def top_headline(companies: list[str]) -> Headline | None:
-    """companies: names and tickers of the stocks shown, to favour stories about them."""
+def top_headline(companies: list[str], theme: Theme = AI) -> Headline | None:
+    """companies: names of the assets shown, to favour stories about them."""
     items = []
-    found = fetch_headlines()
+    found = fetch_headlines(theme.feeds)
     if len(found) < 10:  # quiet news day (weekends): look back two days
-        found = fetch_headlines(max_age_hours=48)
+        found = fetch_headlines(theme.feeds, max_age_hours=48)
     for h in found:
-        h.score = _score(h.title, companies)
+        h.score = _score(h.title, companies, theme)
         if h.score > 0 and 20 <= len(h.title) <= 140:
             items.append(h)
     if not items:

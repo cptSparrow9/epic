@@ -12,7 +12,8 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 from . import config, story
-from .market import DAY, Period, Quote
+from .market import DAY, Period, Quote, fmt_price
+from .themes import AI, Theme
 from .news import Headline
 
 SIZE = 1080
@@ -108,9 +109,9 @@ def _spaced(d, xy, text: str, f, fill, spacing: float) -> float:
 
 # ---------- sections ----------
 
-def _header(d, day: date, quotes: list[Quote], period: Period) -> None:
+def _header(d, day: date, quotes: list[Quote], period: Period, theme: Theme) -> None:
     f = F("Bold", 17)
-    label = f"{config.BRAND_NAME} · {period.tag}".upper()
+    label = f"{theme.label} · {period.tag}".upper()
     lw = sum(_tw(d, ch, f) + 2.2 for ch in label) - 2.2
     x0, y0 = PAD, 64
     d.rounded_rectangle(s(x0, y0, x0 + lw + 58, y0 + 40), radius=s(20), fill=rgba(VIOLET, 38),
@@ -119,15 +120,15 @@ def _header(d, day: date, quotes: list[Quote], period: Period) -> None:
     _spaced(d, (x0 + 40, y0 + 10), label, f, TEXT, 2.2)
 
     df = F("SemiBold", 21)
-    if period is DAY:
+    if period.key == "day":
         txt = day.strftime("%a, %b %-d, %Y").upper()
     else:
         txt = f"{story.date_range(quotes, period)}, {max(q.as_of for q in quotes).year}".upper()
     d.text(s(SIZE - PAD - _tw(d, txt, df), y0 + 9), txt, font=df, fill=TEXT_2)
 
 
-def _hook(d, quotes: list[Quote], period: Period) -> int:
-    subject, figure, mood_line = story.hook(quotes, period)
+def _hook(d, quotes: list[Quote], period: Period, theme: Theme) -> int:
+    subject, figure, mood_line = story.hook(quotes, period, theme)
     lead = story.leader(quotes)
     color = UP if lead.pct >= 0 else DOWN
 
@@ -162,7 +163,7 @@ def _hook(d, quotes: list[Quote], period: Period) -> int:
     return int(y + 66)
 
 
-def _scoreboard(d, quotes: list[Quote], top: int) -> int:
+def _scoreboard(d, quotes: list[Quote], top: int, theme: Theme) -> int:
     lead = story.leader(quotes)
     row_h = {5: 80, 4: 96}.get(len(quotes), 112)  # taller rows when fewer stocks
     gap = 10 if len(quotes) == 5 else 14
@@ -186,9 +187,9 @@ def _scoreboard(d, quotes: list[Quote], top: int) -> int:
                             fill=(255, 255, 255, 24 if is_lead else 14),
                             outline=rgba(color, 200) if is_lead else (255, 255, 255, 34), width=s(2 if is_lead else 1.2))
         cy = y + row_h / 2
-        d.text(s(x0 + 26, cy - 31), q.symbol, font=tf, fill=TEXT)
+        d.text(s(x0 + 26, cy - 31), q.ticker or q.symbol, font=tf, fill=TEXT)
         d.text(s(x0 + 26, cy + 5), q.name, font=nf, fill=TEXT_3)
-        price = f"${q.close:,.2f}"
+        price = fmt_price(q.close, theme.currency)
         d.text(s(x0 + 372 - _tw(d, price, pf), cy - 16), price, font=pf, fill=TEXT)
 
         d.line(s(mid, y + 16, mid, y + row_h - 16), fill=(255, 255, 255, 60), width=s(1.5))
@@ -233,7 +234,7 @@ def _footer(d) -> None:
 
 
 def render(quotes: list[Quote], tracked: int, headline: Headline | None, day: date, out: Path,
-           period: Period = DAY) -> Path:
+           period: Period = DAY, theme: Theme = AI) -> Path:
     lead = story.leader(quotes)
     img = _background()
     img = _glow(img, (860, 250), 330, UP if lead.pct >= 0 else DOWN, 70)
@@ -241,9 +242,9 @@ def render(quotes: list[Quote], tracked: int, headline: Headline | None, day: da
 
     layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
-    _header(d, day, quotes, period)
-    y = _hook(d, quotes, period)
-    y = _scoreboard(d, quotes, y)
+    _header(d, day, quotes, period, theme)
+    y = _hook(d, quotes, period, theme)
+    y = _scoreboard(d, quotes, y, theme)
     if headline:
         _news(d, headline, y)
     _footer(d)

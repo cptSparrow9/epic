@@ -23,7 +23,8 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 from . import config, story
 from .image import BG_BOTTOM, BG_TOP, DOWN, FONT_DIR, TEXT, TEXT_2, TEXT_3, UP, VIOLET
-from .market import DAY, Period, Quote
+from .market import DAY, Period, Quote, fmt_price
+from .themes import AI, Theme
 from .news import Headline
 
 W, H = 1080, 1920
@@ -106,7 +107,9 @@ def _spaced(d, xy, text, f, fill, spacing) -> float:
 # ---------- one frame ----------
 
 class Scene:
-    def __init__(self, quotes: list[Quote], headline: Headline | None, day: date, period: Period):
+    def __init__(self, quotes: list[Quote], headline: Headline | None, day: date, period: Period,
+                 theme: Theme = AI):
+        self.theme = theme
         self.q = quotes
         self.headline = headline
         self.day = day
@@ -114,7 +117,7 @@ class Scene:
         self.lead = story.leader(quotes)
         self.color = UP if self.lead.pct >= 0 else DOWN
         self.bg = _background(self.color)
-        self.subject, self.figure, self.mood = story.hook(quotes, period)
+        self.subject, self.figure, self.mood = story.hook(quotes, period, theme)
         self.ups, self.downs = story.tally(quotes)
 
         # Bar geometry, shared by all frames.
@@ -148,14 +151,14 @@ class Scene:
     def _header(self, d, t):
         al = prog(t, 0.0, 0.4)
         f = F("Bold", 24)
-        label = f"{config.BRAND_NAME} · {self.period.tag}".upper()
+        label = f"{self.theme.label} · {self.period.tag}".upper()
         lw = sum(d.textlength(ch, font=f) + 3 for ch in label) - 3
         x0, y0 = PAD, 190
         d.rounded_rectangle((x0, y0, x0 + lw + 76, y0 + 56), radius=28, fill=a(VIOLET, 0.16 * al),
                             outline=a(VIOLET, 0.55 * al), width=2)
         d.ellipse((x0 + 24, y0 + 20, x0 + 40, y0 + 36), fill=a(VIOLET, al))
         _spaced(d, (x0 + 54, y0 + 14), label, f, a(TEXT, al), 3)
-        if self.period is DAY:
+        if self.period.key == "day":
             txt = self.day.strftime("%b %-d, %Y").upper()
         else:
             txt = story.date_range(self.q, self.period).upper()
@@ -214,9 +217,9 @@ class Scene:
                                 outline=a(col, 0.8 * ps) if is_lead else (255, 255, 255, int(34 * ps)),
                                 width=3 if is_lead else 2)
             cy = y + self.row_h / 2
-            d.text((x0 + 24 + dx, cy - 36), q.symbol, font=tf, fill=a(TEXT, ps))
+            d.text((x0 + 24 + dx, cy - 36), q.ticker or q.symbol, font=tf, fill=a(TEXT, ps))
             d.text((x0 + 24 + dx, cy + 6), q.name, font=nf, fill=a(TEXT_3, ps))
-            price = f"${q.close:,.2f}"
+            price = fmt_price(q.close, self.theme.currency)
             d.text((x0 + 330 - d.textlength(price, font=pf) + dx, cy - 19), price, font=pf, fill=a(TEXT, ps))
 
             pb = prog(t, start + 0.1, ROW_ANIM)
@@ -277,9 +280,9 @@ class Scene:
         if handle:
             hf, _ = _fit(d, handle, "ExtraBold", 72, CW)
             centered(handle, hf, cy + 150, a(self.color, pt))
-            centered("for the daily AI-stock wrap", F("SemiBold", 40), cy + 250, a(TEXT_2, pt))
+            centered("for daily AI-stock, bank & crypto wraps", F("SemiBold", 38), cy + 250, a(TEXT_2, pt))
         else:
-            centered("for the daily AI-stock wrap", F("SemiBold", 44), cy + 160, a(TEXT_2, pt))
+            centered("for daily AI-stock, bank & crypto wraps", F("SemiBold", 40), cy + 160, a(TEXT_2, pt))
         centered("Not financial advice", F("Medium", 24), cy + 360, a(TEXT_3, pt))
         return Image.alpha_composite(img, layer)
 
@@ -335,8 +338,8 @@ def _sound(path: Path, n_rows: int, has_headline: bool) -> None:
 # ---------- encode ----------
 
 def render(quotes: list[Quote], headline: Headline | None, day: date, out: Path,
-           period: Period = DAY) -> Path:
-    scene = Scene(quotes, headline, day, period)
+           period: Period = DAY, theme: Theme = AI) -> Path:
+    scene = Scene(quotes, headline, day, period, theme)
     out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
         wav = Path(tmp) / "sound.wav"
@@ -361,7 +364,7 @@ def render(quotes: list[Quote], headline: Headline | None, day: date, out: Path,
 
 
 def cover_frame(quotes: list[Quote], headline: Headline | None, day: date, out: Path,
-                period: Period = DAY) -> Path:
+                period: Period = DAY, theme: Theme = AI) -> Path:
     """Still of the finished scoreboard, handy for previews."""
-    Scene(quotes, headline, day, period).frame(THUMB_MS / 1000).save(out, "JPEG", quality=92)
+    Scene(quotes, headline, day, period, theme).frame(THUMB_MS / 1000).save(out, "JPEG", quality=92)
     return out

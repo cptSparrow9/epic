@@ -3,28 +3,33 @@ from __future__ import annotations
 
 from datetime import date
 
-from . import config, story
-from .market import DAY, Period, Quote
+from . import story, themes
+from .market import DAY, Period, Quote, fmt_price
 from .news import Headline
+from .themes import AI, Asset, Theme
 
 
-def _emoji(q: Quote, period: Period) -> str:
-    big = 8 * period.scale
-    lead_icon = "🚀" if q.pct >= big else "🔻" if q.pct <= -big else ""
-    dot = "🟢" if q.pct > 0 else "🔴" if q.pct < 0 else "⚪"
-    return lead_icon or dot
+def _emoji(q: Quote, period: Period, theme: Theme) -> str:
+    if story.big_move(q.pct, period, theme):
+        return "🚀" if q.pct > 0 else "🔻"
+    return "🟢" if q.pct > 0 else "🔴" if q.pct < 0 else "⚪"
 
 
-def _line(q: Quote, period: Period) -> str:
+def _line(q: Quote, period: Period, theme: Theme) -> str:
+    price = fmt_price(q.close, theme.currency)
     if abs(q.pct) < 0.005:
-        return f"⚪ {q.name} ${q.symbol}: flat at ${q.close:,.2f}"
+        return f"⚪ {q.name} ${q.ticker}: flat at {price}"
     sign = "+" if q.pct > 0 else "−"
-    return f"{_emoji(q, period)} {q.name} ${q.symbol}: {sign}{abs(q.pct):.2f}% to ${q.close:,.2f}"
+    return f"{_emoji(q, period, theme)} {q.name} ${q.ticker}: {sign}{abs(q.pct):.2f}% to {price}"
 
 
-def hashtags(quotes: list[Quote]) -> str:
-    """The fixed tags plus one per stock shown, without duplicates (Instagram allows 30)."""
-    tags = config.HASHTAGS.split() + [config.company_tag(q.symbol, q.name) for q in quotes]
+def hashtags(quotes: list[Quote], theme: Theme = AI, assets: list[Asset] | None = None) -> str:
+    """The theme's fixed tags plus one per asset shown, without duplicates (Instagram allows 30)."""
+    by_symbol = {a.symbol: a for a in (assets or theme.assets)}
+    tags = themes.hashtags(theme).split()
+    for q in quotes:
+        a = by_symbol.get(q.symbol) or Asset(q.symbol, q.name)
+        tags.append(a.hashtag)
     seen, out = set(), []
     for tag in tags:
         if tag.lower() not in seen:
@@ -34,32 +39,37 @@ def hashtags(quotes: list[Quote]) -> str:
 
 
 def build(quotes: list[Quote], tracked: int, headline: Headline | None, day: date,
-          period: Period = DAY) -> str:
-    subject, figure, mood_line = story.hook(quotes, period)
+          period: Period = DAY, theme: Theme = AI, assets: list[Asset] | None = None) -> str:
+    subject, figure, mood_line = story.hook(quotes, period, theme)
     lead = story.leader(quotes)
-    icon = "🚀" if lead.pct >= 4 * period.scale else "📈" if lead.pct >= 0 else "📉"
+    icon = "🚀" if story.big_move(lead.pct, period, theme, 4) and lead.pct > 0 else "📈" if lead.pct >= 0 else "📉"
     sign = "+" if lead.pct >= 0 else "−"
 
     # The first line is what people see in the feed, so it carries the hook.
     parts = [f"{icon} {subject} {sign}{figure} {mood_line}", ""]
     when = story.date_range(quotes, period)
-    label = {"day": "Today's", "week": "This week's", "month": "The past month's"}[period.key]
-    if period is not DAY:
+    if period.key != "day":
         parts += [f"📅 {period.tag.capitalize()}: markets are closed today, so here's the bigger picture.", ""]
-    if len(quotes) < tracked:
-        parts += [f"{label} {len(quotes)} biggest AI-stock moves ({when}):"]
+    if theme.crypto:
+        label = "The"
+        when = f"last 24 hours, to {day.strftime('%b %-d')}"
     else:
-        parts += [f"AI stocks, {period.phrase} ({when}):"]
-    parts += [_line(q, period) for q in quotes]
+        label = {"day": "Today's", "week": "This week's", "month": "The past month's"}[period.key]
+    if len(quotes) < tracked:
+        parts += [f"{label} {len(quotes)} biggest {theme.adj} moves ({when}):"]
+    else:
+        parts += [f"{theme.plural[:1].upper() + theme.plural[1:]}, {period.phrase} ({when}):"]
+    parts += [_line(q, period, theme) for q in quotes]
     if headline:
         parts += ["", f"📰 In the news: {headline.title} ({headline.source})"]
+    source = "Prices from Yahoo Finance" if theme.crypto else "Closing prices from Yahoo Finance"
     parts += [
         "",
         "💬 Which move surprised you most? Tell us in the comments.",
-        "🔔 Follow for the AI-stock wrap every day.",
+        "🔔 Follow for daily AI-stock, bank and crypto wraps.",
         "",
-        "Closing prices from Yahoo Finance. For information only, not investment advice.",
+        f"{source}. For information only, not investment advice.",
         "",
-        hashtags(quotes),
+        hashtags(quotes, theme, assets),
     ]
     return "\n".join(parts)[:2200]  # Instagram's caption limit

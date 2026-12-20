@@ -1,27 +1,35 @@
-# Daily AI stocks post for Instagram
+# Daily market posts for Instagram
 
-Every day at about 5:35 pm Toronto time, GitHub Actions:
+Four themes, each posting **an image and a Reel** every day (Toronto time):
 
-1. **Stocks**: gets closing prices for a list of 12 AI stocks from Yahoo Finance (NVIDIA, Microsoft, Alphabet, Meta, Amazon, AMD, Broadcom, TSMC, Oracle, Palantir, Arm and Anthropic) and keeps the **5 biggest moves**, up or down:
-   - **Mon–Fri:** today's moves (daily close)
-   - **Saturday:** the past 5 trading days (week in review)
-   - **Sunday:** the past 21 trading days (month in review)
-   - **Weekday market holiday:** week in review
-2. **News**: picks the top AI or tech headline from free RSS feeds (CNBC, The Wall Street Journal, TechCrunch, The Verge), preferring stories about one of the 5 stocks shown.
-3. **Image**: draws an eye-catching 1080×1080 JPEG: a big hook line built from the day's biggest move (e.g. "Anthropic soars ▲12.8% as AI stocks rally"), an up/down tally, a scoreboard of the stocks with bars for their % change, the headline and the sources. The background glows green on up days and red on down days. The verbs scale with the move ("edges up", "climbs", "jumps", "soars"), so the wording stays accurate.
-4. **Reel**: renders a 13-second vertical video (1080×1920) of the same post: the hook with the % counting up, the bars growing one by one, the headline, and a "Follow" end card, with soft sound cues. Reels reach people who don't follow you yet.
-5. **Caption**: opens with the same hook (it's what shows in the feed), lists each stock with 🟢/🔴, adds the headline and a question to invite comments, then 3 fixed hashtags plus one for each stock shown (#nvidia, #palantir…). It gives no buy or sell advice, and headlines that read like advice are filtered out.
-6. **Post**: in **draft mode** (the default) it opens a GitHub issue with the image and caption so you can review them, and GitHub emails you. Once auto-posting is on, it publishes to Instagram through Meta's official API.
+| Theme | Tracks | Posts from |
+|---|---|---|
+| `ai` | 12 AI stocks: NVIDIA, Microsoft, Alphabet, Meta, Amazon, AMD, Broadcom, TSMC, Oracle, Palantir, Arm, Anthropic | 5 pm |
+| `usbanks` | JPMorgan, Bank of America, Wells Fargo, Citi, Goldman Sachs, Morgan Stanley, U.S. Bancorp, PNC | 6 pm |
+| `cabanks` | The Big Six: RBC, TD, Scotiabank, BMO, CIBC, National Bank (prices in C$) | 7 pm |
+| `crypto` | Bitcoin, Ethereum, XRP, BNB, Solana, Dogecoin, Cardano, TRON, Avalanche, Chainlink, Polkadot, Litecoin | 8 pm |
 
-It posts once a day, and skips a day that already has a post.
+Each post shows the **5 biggest moves**, up or down:
+- **Stock themes:** Mon–Fri the daily close; Saturday the week in review; Sunday the month in review; on that market's holidays, the week in review.
+- **Crypto:** trades every day, so always the last 24 hours.
+
+For each post, GitHub Actions:
+1. **Prices** from Yahoo Finance, and the top **headline** for the theme from free RSS feeds (CNBC, WSJ, TechCrunch, The Verge, The Globe and Mail, Financial Post, CBC, Cointelegraph, Decrypt), preferring stories about the assets shown.
+2. **Image**: a 1080×1080 JPEG with a big hook line built from the biggest move (e.g. "Anthropic soars ▲12.8% as AI stocks rally"), an up/down tally, a scoreboard with bars, the headline and the sources. The background glows green on up days and red on down days. Verbs scale with the move and with how much the theme usually moves, so the wording stays accurate.
+3. **Reel**: a 13-second vertical video (1080×1920): the hook with the % counting up, the bars growing one by one, the headline, and a "Follow" end card, with soft sound cues.
+4. **Caption**: the hook first (it shows in the feed), each asset with 🟢/🔴, the headline, a question to invite comments, then 3 theme hashtags plus one per asset shown. It gives no buy or sell advice, and headlines that read like advice are filtered out.
+5. **Post**: in **draft mode** (the default) it opens a GitHub issue per post so you can review it. Once auto-posting is on, it publishes to Instagram through Meta's official API.
+
+The workflow runs every hour; each theme posts once a day, during the 3 hours from its posting hour, so a late GitHub run still posts.
 
 ## Try it on your Mac
 
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
-.venv/bin/python -m marketpost build                 # writes out/post.jpg and out/caption.txt
-.venv/bin/python -m marketpost build --period week   # or day / month
+.venv/bin/python -m marketpost build --theme ai              # writes out/post.jpg, reel.mp4, caption.txt
+.venv/bin/python -m marketpost build --theme crypto --no-reel # usbanks, cabanks, crypto; skip the video
+.venv/bin/python -m marketpost build --theme ai --period week # or day / month
 ```
 
 ## One-time setup: automatic posting
@@ -60,20 +68,23 @@ Repo: **Settings > Pages > Build and deployment > Source: Deploy from a branch**
 Videos will then be at `https://cptsparrow9.github.io/epic/posts/…`. If Pages is off, the Reel fails but the image still posts.
 
 ### 7. Test a real post
-**Actions > Daily AI stocks post > Run workflow**: set **mode** to `publish` (and tick **force** if a post was already made today). **period** lets you pick day, week or month by hand. The post should appear on your Instagram within a minute or two. If it fails, the log shows Meta's error message.
+**Actions > Daily market posts > Run workflow**: pick a **theme** (or `all`), set **mode** to `publish`, and tick **force** if that theme already posted today. **period** lets you pick day, week or month for the stock themes. The post should appear on your Instagram within a minute or two. If it fails, the log shows Meta's error message.
 
 ### 8. Turn on auto-posting
 Go to **Settings > Secrets and variables > Actions > Variables > New repository variable**: `DRAFT_MODE` = `false`.
 
-From then on, it posts by itself every day at about 5:35 pm Toronto time. To go back to review-first drafts, set `DRAFT_MODE` to `true`.
+From then on, it posts by itself every day: AI stocks at about 5:35 pm, US banks 6:35, Canadian banks 7:35 and crypto 8:35 (Toronto time). To go back to review-first drafts, set `DRAFT_MODE` to `true`.
 
 ### Optional settings (repository variables)
-- `BRAND_HANDLE` (e.g. `@yourhandle`; also shown on the Reel's end card), `BRAND_NAME`
-- `HASHTAGS`: the fixed hashtags (default `#AIstocks #stockmarket #techstocks`); stock hashtags are added automatically
-- `POST_FORMAT`: `both` (default: the image and the Reel every day), `reel` (only the video; falls back to the image if it fails) or `image`
-- `WATCHLIST`: your own stocks, e.g. `NVDA,AMD,MSFT,GOOGL,ANT` (5 or fewer means all are shown daily); `MAX_STOCKS` from 1 to 5
+- `BRAND_HANDLE` (e.g. `@yourhandle`): shown on every image and on the Reel's end card
+- `POST_FORMAT`: `both` (default: the image and the Reel), `reel` (video only; falls back to the image if it fails) or `image`
+- `WATCHLIST_AI`, `WATCHLIST_USBANKS`, `WATCHLIST_CABANKS`, `WATCHLIST_CRYPTO`: replace a theme's list with Yahoo Finance symbols, e.g. `NVDA,AMD,MSFT` or `BTC-USD,ETH-USD`. A name can follow a colon (`NVDA:NVIDIA`). With 5 or fewer, all are shown every day. (`WATCHLIST` still works for AI.)
+- `HASHTAGS_AI`, `HASHTAGS_USBANKS`, `HASHTAGS_CABANKS`, `HASHTAGS_CRYPTO`: a theme's fixed hashtags; asset hashtags are added automatically
+- `MAX_STOCKS`: how many assets per post, 1 to 5 (default 5)
 - `IG_API_VERSION` (default `v27.0`): Meta retires each version about two years after release
 - Older app on **Instagram Login** (graph.instagram.com, 60-day tokens)? Set `IG_API_HOST` = `graph.instagram.com`. The **Renew Instagram token** workflow then renews the token twice a month; it needs a `GH_SECRETS_TOKEN` secret (a fine-grained personal access token for this repo with *Secrets: Read and write*). With Unified login, that workflow skips itself.
+
+Posting times, lists, labels and news feeds for each theme are in `marketpost/themes.py`.
 
 To check a token on your Mac, put it in `.env` (copy `.env.example`), then run `.venv/bin/python -m marketpost check-token`. It prints only the account's username and ID.
 
@@ -81,21 +92,24 @@ To check a token on your Mac, put it in `.env` (copy `.env.example`), then run `
 
 | Path | What it does |
 |---|---|
-| `marketpost/market.py` | Stock closes (Yahoo Finance) and picking the biggest moves |
-| `marketpost/news.py` | Tech/AI RSS headlines, scoring and the advice filter |
+| `marketpost/themes.py` | The four themes: assets, labels, hashtags, feeds, posting hours |
+| `marketpost/market.py` | Prices (daily closes; 24-hour for crypto) and picking the biggest moves |
+| `marketpost/news.py` | RSS headlines per theme, scoring and the advice filter |
 | `marketpost/image.py` | The 1080×1080 image |
 | `marketpost/reel.py` | The Reel video (frames, sound, MP4 encoding) |
 | `marketpost/story.py` | The hook wording shared by image and caption |
 | `marketpost/caption.py` | Caption text |
 | `assets/fonts/` | Montserrat typeface (SIL Open Font License, see `OFL.txt`) |
 | `marketpost/instagram.py` | Instagram API publishing (create container, wait, publish) and token renewal |
-| `.github/workflows/daily-post.yml` | Schedule, draft or publish, and image hosting |
+| `.github/workflows/daily-post.yml` | Hourly schedule, draft or publish, for each theme that's due |
+| `scripts/due.py` | Which themes should post now |
+| `scripts/upload_media.sh` | Puts the day's image and video on the `post-images` branch (GitHub Pages) |
 | `.github/workflows/refresh-token.yml` | Renews 60-day Instagram Login tokens (not needed for Unified login) |
 
 ## Notes
 
 - Yahoo Finance data through `yfinance` is free but unofficial. If it changes, the run fails, and GitHub emails you about the failed workflow.
-- GitHub's scheduled runs can start 10 to 30 minutes late at busy times. Runs that start before 7 pm Toronto time still post.
-- The Instagram API allows up to 100 posts per 24 hours, far above what this uses.
+- GitHub's scheduled runs can start late at busy times; each theme has a 3-hour window, so a late run still posts.
+- The Instagram API allows up to 100 posts per 24 hours; this uses 8 (4 themes × image + Reel).
 - The `post-images` branch keeps only the last 14 days of media and is rewritten each day, so the repo stays small.
 - Reels made through the API can't use Instagram's music library; the video has its own soft sound cues.

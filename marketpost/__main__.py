@@ -1,7 +1,8 @@
 """Command line.
 
-  python -m marketpost build [--out out] [--period auto|day|week|month] [--respect-schedule]
-      Fetch AI-stock prices and tech news, write out/post.jpg, out/caption.txt, out/meta.json.
+  python -m marketpost build --theme ai|usbanks|cabanks|crypto [--out out]
+                            [--period auto|day|week|month] [--respect-schedule] [--no-reel]
+      Fetch prices and news for a theme; write post.jpg, reel.mp4, caption.txt, meta.json.
 
   python -m marketpost publish [--video-url URL] [--image-url URL] --caption-file out/caption.txt
       Post a Reel and/or the image. With both URLs the image is the Reel's fallback;
@@ -22,7 +23,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from . import caption, config, image, instagram, market, news, reel
+from . import caption, config, image, instagram, market, news, reel, themes
 
 
 def _github_output(**values) -> None:
@@ -39,69 +40,70 @@ def _skip(reason: str) -> int:
     return 0
 
 
-# Other names headlines use for some companies.
-ALIASES = {"GOOGL": ["Google"], "GOOG": ["Google"], "TSM": ["Taiwan Semiconductor"], "META": ["Meta"]}
-
-
-def _companies(quotes) -> list[str]:
+def _companies(quotes, assets) -> list[str]:
+    """Names headlines use for the assets shown, e.g. ["Anthropic", "RBC", "Royal Bank"]."""
+    by_symbol = {x.symbol: x for x in assets}
     names = []
     for q in quotes:
-        names.append(q.name.split()[0])  # "Meta Platforms" -> "Meta", "Arm Holdings" -> "Arm"
-        names += ALIASES.get(q.symbol, [])
+        a = by_symbol.get(q.symbol)
+        names += list(a.news_names) if a else [q.name.split()[0]]
     return names
 
 
 def cmd_build(args) -> int:
     now = datetime.now(config.TZ)
     today = now.date()
+    theme = themes.THEMES[args.theme]
+    assets = themes.assets(theme)
 
-    if args.respect_schedule:
-        # Two cron entries cover EST and EDT; only the one landing near 5:30 pm runs.
-        if not (17 <= now.hour < 19):
-            return _skip(f"outside the posting window (Toronto time {now:%H:%M})")
+    if args.respect_schedule and not (theme.hour <= now.hour):
+        return _skip(f"{theme.key} posts from {theme.hour}:00 Toronto time (now {now:%H:%M})")
 
-    watch = config.watchlist()
     periods = {"day": market.DAY, "week": market.WEEK, "month": market.MONTH}
-    if args.period != "auto":
-        period = periods[args.period]
-    elif now.weekday() == 5:
-        period = market.WEEK      # Saturday: week in review
-    elif now.weekday() == 6:
-        period = market.MONTH     # Sunday: month in review
+    print(f"[{theme.key}] {len(assets)} assets")
+    if theme.crypto:
+        period = market.H24  # crypto trades every day: always the last 24 hours
+        quotes = market.fetch_24h(assets)
     else:
-        period = market.DAY
+        if args.period != "auto":
+            period = periods[args.period]
+        elif now.weekday() == 5:
+            period = market.WEEK      # Saturday: week in review
+        elif now.weekday() == 6:
+            period = market.MONTH     # Sunday: month in review
+        else:
+            period = market.DAY
+        quotes = market.fetch_quotes(assets, period.bars)
+        if period is market.DAY and args.period == "auto" and not any(q.as_of == today for q in quotes):
+            print("  Market closed today (holiday); posting the week in review instead.")
+            period = market.WEEK
+            quotes = market.fetch_quotes(assets, period.bars)
+        latest = max(q.as_of for q in quotes)
+        quotes = [q for q in quotes if q.as_of == latest]  # drop any without the latest price
 
-    print(f"Fetching prices for {len(watch)} stocks ({period.key})…")
-    quotes = market.fetch_quotes(watch, period.bars)
-    if period is market.DAY and args.period == "auto" and not any(q.as_of == today for q in quotes):
-        print("  US market closed today (holiday); posting the week in review instead.")
-        period = market.WEEK
-        quotes = market.fetch_quotes(watch, period.bars)
-
-    latest = max(q.as_of for q in quotes)
-    quotes = [q for q in quotes if q.as_of == latest]  # drop any stock without the latest price
     for q in quotes:
-        print(f"  {q.symbol:6} {q.close:>10,.2f}  {q.pct:+7.2f}%  {q.since} → {q.as_of}")
+        print(f"  {q.ticker:6} {market.fmt_price(q.close, theme.currency):>12}  {q.pct:+7.2f}%  {q.since} → {q.as_of}")
 
     shown = market.biggest_moves(quotes, config.MAX_STOCKS)
-    print("Showing: " + ", ".join(q.symbol for q in shown))
+    print("Showing: " + ", ".join(q.ticker for q in shown))
 
     print("Fetching headlines…")
-    top = news.top_headline(_companies(shown))
+    top = news.top_headline(_companies(shown, assets), theme)
     print(f"  {top.source}: {top.title}" if top else "  no suitable headline found")
 
     out = Path(args.out)
-    image.render(shown, len(quotes), top, today, out / "post.jpg", period)
+    image.render(shown, len(quotes), top, today, out / "post.jpg", period, theme)
     if not args.no_reel:
         print("Rendering the Reel video…")
-        reel.render(shown, top, today, out / "reel.mp4", period)
-    text = caption.build(shown, len(quotes), top, today, period)
+        reel.render(shown, top, today, out / "reel.mp4", period, theme)
+    text = caption.build(shown, len(quotes), top, today, period, theme, assets)
     (out / "caption.txt").write_text(text)
     meta = {
+        "theme": theme.key,
         "date": today.isoformat(),
         "period": period.key,
-        "stamp": now.strftime("%Y-%m-%d-%H%M"),
-        "stocks": [{"symbol": q.symbol, "name": q.name, "close": round(q.close, 2), "pct": round(q.pct, 3),
+        "stamp": f"{today.isoformat()}-{theme.key}-{now:%H%M}",
+        "stocks": [{"symbol": q.symbol, "name": q.name, "close": q.close, "pct": round(q.pct, 3),
                     "as_of": q.as_of.isoformat()} for q in shown],
         "headline": {"title": top.title, "source": top.source, "link": top.link} if top else None,
     }
@@ -166,10 +168,11 @@ def main(argv=None) -> int:
 
     b = sub.add_parser("build", help="make the image and caption")
     b.add_argument("--out", default="out")
+    b.add_argument("--theme", choices=list(themes.THEMES), default="ai")
     b.add_argument("--no-reel", action="store_true", help="skip rendering the video")
     b.add_argument("--period", choices=["auto", "day", "week", "month"], default="auto",
                    help="auto: weekdays daily, Saturday weekly, Sunday monthly, holidays weekly")
-    b.add_argument("--respect-schedule", action="store_true", help="only run near 5:30 pm Toronto time")
+    b.add_argument("--respect-schedule", action="store_true", help="skip if it's before the theme's posting hour")
     b.set_defaults(func=cmd_build)
 
     pub = sub.add_parser("publish", help="post to Instagram")

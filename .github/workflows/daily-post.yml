@@ -1,26 +1,30 @@
-name: Daily AI stocks post
+name: Daily market posts
 
 on:
   schedule:
-    # Every day at 5:35 pm Toronto: 21:35 UTC in summer (EDT), 22:35 UTC in winter (EST).
-    # Both run; the build step skips whichever one is outside 5-7 pm local time.
-    # Weekdays post the daily close, Saturday the week in review, Sunday the month in review.
-    - cron: "35 21 * * *"
-    - cron: "35 22 * * *"
+    # Every hour at :35. Each theme posts once a day, from its hour (Toronto time):
+    # AI stocks 17:00, US banks 18:00, Canadian banks 19:00, crypto 20:00 (see themes.py).
+    # A late run still posts; a theme's window is 3 hours.
+    - cron: "35 * * * *"
   workflow_dispatch:
     inputs:
+      theme:
+        description: "Which theme to post"
+        type: choice
+        options: [all, ai, usbanks, cabanks, crypto]
+        default: all
       mode:
         description: "draft = send to me for review, publish = post to Instagram, default = use the DRAFT_MODE variable"
         type: choice
         options: [default, draft, publish]
         default: default
       period:
-        description: "auto = daily on weekdays, weekly on Saturday, monthly on Sunday"
+        description: "Stock themes: auto = daily on weekdays, weekly on Saturday, monthly on Sunday (crypto is always 24 h)"
         type: choice
         options: [auto, day, week, month]
         default: auto
       force:
-        description: "Post even if today's post already exists"
+        description: "Post even if that theme already posted today"
         type: boolean
         default: false
 
@@ -35,7 +39,7 @@ concurrency:
 jobs:
   post:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
 
@@ -44,9 +48,31 @@ jobs:
           python-version: "3.12"
           cache: pip
 
-      - run: pip install -r requirements.txt
+      - name: Which themes are due
+        id: due
+        env:
+          EVENT: ${{ github.event_name }}
+          THEME: ${{ inputs.theme || 'all' }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          if git fetch -q --depth=1 origin post-images 2>/dev/null; then
+            git ls-tree --name-only FETCH_HEAD posts/ > "$RUNNER_TEMP/existing.txt" || true
+          fi
+          args="--existing $RUNNER_TEMP/existing.txt"
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            args="$args --manual --theme $THEME"
+            if [ "$FORCE" = "true" ]; then args="$args --force"; fi
+          fi
+          themes=$(python scripts/due.py $args)
+          echo "themes=$themes" >> "$GITHUB_OUTPUT"
+          echo "Due now: ${themes:-nothing}"
+
+      - name: Install
+        if: steps.due.outputs.themes != ''
+        run: pip install -r requirements.txt
 
       - name: Choose draft or publish
+        if: steps.due.outputs.themes != ''
         id: mode
         env:
           INPUT_MODE: ${{ inputs.mode }}
@@ -60,122 +86,87 @@ jobs:
           echo "mode=$mode" >> "$GITHUB_OUTPUT"
           echo "Mode: $mode"
 
-      - name: Skip if today's post already exists
-        id: dedupe
-        if: inputs.force != true
-        run: |
-          today=$(TZ=America/Toronto date +%F)
-          if git fetch --depth=1 origin post-images 2>/dev/null \
-             && git ls-tree --name-only FETCH_HEAD posts/ | grep -q "posts/$today"; then
-            echo "Already made a post for $today."
-            echo "done=true" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Build image and caption
-        id: build
-        if: steps.dedupe.outputs.done != 'true'
+      - name: Build and post each theme
+        if: steps.due.outputs.themes != ''
         env:
-          EVENT: ${{ github.event_name }}
-          PERIOD: ${{ inputs.period || 'auto' }}
-          BRAND_NAME: ${{ vars.BRAND_NAME }}
-          BRAND_HANDLE: ${{ vars.BRAND_HANDLE }}
-          HASHTAGS: ${{ vars.HASHTAGS }}
-          WATCHLIST: ${{ vars.WATCHLIST }}
-          MAX_STOCKS: ${{ vars.MAX_STOCKS }}
-        run: |
-          args="--out out --period $PERIOD"
-          [ "$EVENT" = "schedule" ] && args="$args --respect-schedule"
-          python -m marketpost build $args
-
-      - name: Keep a copy as a workflow artifact
-        if: steps.build.outputs.skip == 'false'
-        uses: actions/upload-artifact@v7
-        with:
-          name: post-${{ steps.build.outputs.stamp }}
-          path: out/
-
-      - name: Upload media to the post-images branch
-        id: upload
-        if: steps.build.outputs.skip == 'false'
-        env:
-          STAMP: ${{ steps.build.outputs.stamp }}
+          THEMES: ${{ steps.due.outputs.themes }}
           MODE: ${{ steps.mode.outputs.mode }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
-          if git ls-remote --exit-code --heads origin post-images >/dev/null; then
-            git fetch --depth=1 origin post-images
-            git worktree add ../imgs FETCH_HEAD
-          else
-            git worktree add --orphan -b post-images ../imgs
-          fi
-          cd ../imgs
-          mkdir -p posts
-          # Keep only the last 14 days (GitHub Pages sites are capped at 1 GB).
-          cutoff=$(TZ=America/Toronto date -d '14 days ago' +%F)
-          for f in posts/*; do
-            [ -e "$f" ] || continue
-            n=$(basename "$f")
-            if [[ "${n:0:10}" < "$cutoff" ]]; then rm -f "$f"; fi
-          done
-          cp "$GITHUB_WORKSPACE/out/post.jpg" "posts/$STAMP.jpg"
-          cp "$GITHUB_WORKSPACE/out/caption.txt" "posts/$STAMP.txt"
-          [ -f "$GITHUB_WORKSPACE/out/reel.mp4" ] && cp "$GITHUB_WORKSPACE/out/reel.mp4" "posts/$STAMP.mp4"
-          touch .nojekyll   # serve files as-is on GitHub Pages
-          # One fresh commit each time, so old videos don't pile up in history.
-          git checkout -q --orphan fresh
-          git add -A
-          git commit -q -m "Post media $STAMP ($MODE)"
-          git push -f origin fresh:post-images
-          owner="${GITHUB_REPOSITORY_OWNER,,}"
-          repo="${GITHUB_REPOSITORY#*/}"
-          echo "raw_url=https://raw.githubusercontent.com/$GITHUB_REPOSITORY/post-images/posts/$STAMP.jpg" >> "$GITHUB_OUTPUT"
-          echo "view_url=https://github.com/$GITHUB_REPOSITORY/blob/post-images/posts/$STAMP.jpg?raw=true" >> "$GITHUB_OUTPUT"
-          if [ -f "posts/$STAMP.mp4" ]; then
-            echo "video_url=https://$owner.github.io/$repo/posts/$STAMP.mp4" >> "$GITHUB_OUTPUT"
-            echo "video_view_url=https://github.com/$GITHUB_REPOSITORY/blob/post-images/posts/$STAMP.mp4" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Draft mode - send the post to me for review
-        if: steps.build.outputs.skip == 'false' && steps.mode.outputs.mode == 'draft'
-        env:
+          PERIOD: ${{ inputs.period || 'auto' }}
+          POST_FORMAT: ${{ vars.POST_FORMAT || 'both' }}
           GH_TOKEN: ${{ github.token }}
-          STAMP: ${{ steps.build.outputs.stamp }}
-          VIEW_URL: ${{ steps.upload.outputs.view_url }}
-          VIDEO_VIEW_URL: ${{ steps.upload.outputs.video_view_url }}
-        run: |
-          {
-            echo "Draft Instagram post. It has **not** been published."
-            echo
-            [ -n "$VIDEO_VIEW_URL" ] && echo "▶️ **Reel video:** $VIDEO_VIEW_URL" && echo
-            echo "![post]($VIEW_URL)"
-            echo
-            echo "**Caption**"
-            echo
-            echo '```'
-            cat out/caption.txt
-            echo '```'
-            echo
-            echo "To publish posts automatically, set the repository variable DRAFT_MODE to false."
-          } > body.md
-          gh issue create --title "Draft post $STAMP" --body-file body.md
-
-      - name: Publish to Instagram
-        if: steps.build.outputs.skip == 'false' && steps.mode.outputs.mode == 'publish'
-        env:
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           IG_API_HOST: ${{ vars.IG_API_HOST }}
           IG_API_VERSION: ${{ vars.IG_API_VERSION }}
-          RAW_URL: ${{ steps.upload.outputs.raw_url }}
-          VIDEO_URL: ${{ steps.upload.outputs.video_url }}
-          POST_FORMAT: ${{ vars.POST_FORMAT || 'both' }}
+          BRAND_HANDLE: ${{ vars.BRAND_HANDLE }}
+          MAX_STOCKS: ${{ vars.MAX_STOCKS }}
+          WATCHLIST: ${{ vars.WATCHLIST }}
+          WATCHLIST_AI: ${{ vars.WATCHLIST_AI }}
+          WATCHLIST_USBANKS: ${{ vars.WATCHLIST_USBANKS }}
+          WATCHLIST_CABANKS: ${{ vars.WATCHLIST_CABANKS }}
+          WATCHLIST_CRYPTO: ${{ vars.WATCHLIST_CRYPTO }}
+          HASHTAGS: ${{ vars.HASHTAGS }}
+          HASHTAGS_AI: ${{ vars.HASHTAGS_AI }}
+          HASHTAGS_USBANKS: ${{ vars.HASHTAGS_USBANKS }}
+          HASHTAGS_CABANKS: ${{ vars.HASHTAGS_CABANKS }}
+          HASHTAGS_CRYPTO: ${{ vars.HASHTAGS_CRYPTO }}
         run: |
-          # POST_FORMAT: both (default: image + Reel), reel (falls back to the image if it fails) or image.
-          if [ "$POST_FORMAT" = "both" ] && [ -n "$VIDEO_URL" ]; then
-            python -m marketpost publish --both --video-url "$VIDEO_URL" --image-url "$RAW_URL" --caption-file out/caption.txt
-          elif [ "$POST_FORMAT" = "reel" ] && [ -n "$VIDEO_URL" ]; then
-            python -m marketpost publish --video-url "$VIDEO_URL" --image-url "$RAW_URL" --caption-file out/caption.txt
-          else
-            python -m marketpost publish --image-url "$RAW_URL" --caption-file out/caption.txt
+          failed=""
+          for t in $THEMES; do
+            echo "::group::$t"
+            out="out/$t"
+            mkdir -p "$out"
+            if ! python -m marketpost build --theme "$t" --period "$PERIOD" --out "$out" > "$out.log" 2>&1; then
+              cat "$out.log"; echo "::error::$t: build failed"; failed="$failed $t"; echo "::endgroup::"; continue
+            fi
+            cat "$out.log"
+            stamp=$(python -c "import json;print(json.load(open('$out/meta.json'))['stamp'])")
+
+            # Upload; sets raw_url, view_url, video_url, video_view_url.
+            raw_url=""; view_url=""; video_url=""; video_view_url=""
+            if ! urls=$(scripts/upload_media.sh "$stamp" "$out" "$MODE"); then
+              echo "::error::$t: upload failed"; failed="$failed $t"; echo "::endgroup::"; continue
+            fi
+            eval "$urls"
+
+            if [ "$MODE" = "draft" ]; then
+              {
+                echo "Draft Instagram post ($t). It has **not** been published."
+                echo
+                if [ -n "$video_view_url" ]; then echo "▶️ **Reel video:** $video_view_url"; echo; fi
+                echo "![post]($view_url)"
+                echo
+                echo "**Caption**"
+                echo
+                echo '```'
+                cat "$out/caption.txt"
+                echo '```'
+                echo
+                echo "To publish posts automatically, set the repository variable DRAFT_MODE to false."
+              } > "$out/body.md"
+              gh issue create --title "Draft post $stamp" --body-file "$out/body.md" || failed="$failed $t"
+            else
+              # POST_FORMAT: both (default: image + Reel), reel (falls back to the image) or image.
+              if [ "$POST_FORMAT" = "both" ] && [ -n "$video_url" ]; then
+                args=(--both --video-url "$video_url" --image-url "$raw_url")
+              elif [ "$POST_FORMAT" = "reel" ] && [ -n "$video_url" ]; then
+                args=(--video-url "$video_url" --image-url "$raw_url")
+              else
+                args=(--image-url "$raw_url")
+              fi
+              python -m marketpost publish "${args[@]}" --caption-file "$out/caption.txt" || failed="$failed $t"
+            fi
+            echo "::endgroup::"
+          done
+          if [ -n "$failed" ]; then
+            echo "::error::Failed:$failed"
+            exit 1
           fi
+
+      - name: Keep a copy as a workflow artifact
+        if: always() && steps.due.outputs.themes != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: posts-${{ github.run_id }}
+          path: out/
+          if-no-files-found: ignore

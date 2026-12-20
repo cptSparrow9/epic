@@ -1,6 +1,6 @@
 """Command line.
 
-  python -m marketpost build [--out out] [--force] [--respect-schedule]
+  python -m marketpost build [--out out] [--period auto|day|week|month] [--respect-schedule]
       Fetch AI-stock prices and tech news, write out/post.jpg, out/caption.txt, out/meta.json.
 
   python -m marketpost publish --image-url URL --caption-file out/caption.txt
@@ -55,23 +55,32 @@ def cmd_build(args) -> int:
     today = now.date()
 
     if args.respect_schedule:
-        if now.weekday() >= 5:
-            return _skip("weekend")
         # Two cron entries cover EST and EDT; only the one landing near 5:30 pm runs.
         if not (17 <= now.hour < 19):
             return _skip(f"outside the posting window (Toronto time {now:%H:%M})")
 
     watch = config.watchlist()
-    print(f"Fetching closing prices for {len(watch)} stocks…")
-    quotes = market.fetch_quotes(watch)
-    for q in quotes:
-        print(f"  {q.symbol:6} {q.close:>10,.2f}  {q.pct:+6.2f}%  as of {q.as_of}")
+    periods = {"day": market.DAY, "week": market.WEEK, "month": market.MONTH}
+    if args.period != "auto":
+        period = periods[args.period]
+    elif now.weekday() == 5:
+        period = market.WEEK      # Saturday: week in review
+    elif now.weekday() == 6:
+        period = market.MONTH     # Sunday: month in review
+    else:
+        period = market.DAY
 
-    fresh = [q for q in quotes if q.as_of == today]
-    if fresh:
-        quotes = fresh  # drop any stock without a price for today
-    elif not args.force:
-        return _skip("the US market was closed today")
+    print(f"Fetching prices for {len(watch)} stocks ({period.key})…")
+    quotes = market.fetch_quotes(watch, period.bars)
+    if period is market.DAY and args.period == "auto" and not any(q.as_of == today for q in quotes):
+        print("  US market closed today (holiday); posting the week in review instead.")
+        period = market.WEEK
+        quotes = market.fetch_quotes(watch, period.bars)
+
+    latest = max(q.as_of for q in quotes)
+    quotes = [q for q in quotes if q.as_of == latest]  # drop any stock without the latest price
+    for q in quotes:
+        print(f"  {q.symbol:6} {q.close:>10,.2f}  {q.pct:+7.2f}%  {q.since} → {q.as_of}")
 
     shown = market.biggest_moves(quotes, config.MAX_STOCKS)
     print("Showing: " + ", ".join(q.symbol for q in shown))
@@ -81,11 +90,12 @@ def cmd_build(args) -> int:
     print(f"  {top.source}: {top.title}" if top else "  no suitable headline found")
 
     out = Path(args.out)
-    image.render(shown, len(quotes), top, today, out / "post.jpg")
-    text = caption.build(shown, len(quotes), top, today)
+    image.render(shown, len(quotes), top, today, out / "post.jpg", period)
+    text = caption.build(shown, len(quotes), top, today, period)
     (out / "caption.txt").write_text(text)
     meta = {
         "date": today.isoformat(),
+        "period": period.key,
         "stamp": now.strftime("%Y-%m-%d-%H%M"),
         "stocks": [{"symbol": q.symbol, "name": q.name, "close": round(q.close, 2), "pct": round(q.pct, 3),
                     "as_of": q.as_of.isoformat()} for q in shown],
@@ -122,7 +132,8 @@ def main(argv=None) -> int:
 
     b = sub.add_parser("build", help="make the image and caption")
     b.add_argument("--out", default="out")
-    b.add_argument("--force", action="store_true", help="build even if markets were closed")
+    b.add_argument("--period", choices=["auto", "day", "week", "month"], default="auto",
+                   help="auto: weekdays daily, Saturday weekly, Sunday monthly, holidays weekly")
     b.add_argument("--respect-schedule", action="store_true", help="only run near 5:30 pm Toronto time")
     b.set_defaults(func=cmd_build)
 

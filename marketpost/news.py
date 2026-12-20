@@ -92,7 +92,10 @@ def fetch_headlines(max_age_hours: float = 24) -> list[Headline]:
 def top_headline(companies: list[str]) -> Headline | None:
     """companies: names and tickers of the stocks shown, to favour stories about them."""
     items = []
-    for h in fetch_headlines():
+    found = fetch_headlines()
+    if len(found) < 10:  # quiet news day (weekends): look back two days
+        found = fetch_headlines(max_age_hours=48)
+    for h in found:
         h.score = _score(h.title, companies)
         if h.score > 0 and 20 <= len(h.title) <= 140:
             items.append(h)

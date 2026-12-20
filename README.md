@@ -1,21 +1,26 @@
 # Daily AI stocks post for Instagram
 
-Every weekday at about 5:35 pm Toronto time, GitHub Actions:
+Every day at about 5:35 pm Toronto time, GitHub Actions:
 
-1. **Stocks**: gets closing prices for a list of 12 AI stocks from Yahoo Finance (NVIDIA, Microsoft, Alphabet, Meta, Amazon, AMD, Broadcom, TSMC, Oracle, Palantir, Arm and Anthropic) and keeps the **5 biggest moves of the day**, up or down.
+1. **Stocks**: gets closing prices for a list of 12 AI stocks from Yahoo Finance (NVIDIA, Microsoft, Alphabet, Meta, Amazon, AMD, Broadcom, TSMC, Oracle, Palantir, Arm and Anthropic) and keeps the **5 biggest moves**, up or down:
+   - **Mon–Fri:** today's moves (daily close)
+   - **Saturday:** the past 5 trading days (week in review)
+   - **Sunday:** the past 21 trading days (month in review)
+   - **Weekday market holiday:** week in review
 2. **News**: picks the top AI or tech headline from free RSS feeds (CNBC, The Wall Street Journal, TechCrunch, The Verge), preferring stories about one of the 5 stocks shown.
 3. **Image**: draws an eye-catching 1080×1080 JPEG: a big hook line built from the day's biggest move (e.g. "Anthropic soars ▲12.8% as AI stocks rally"), an up/down tally, a scoreboard of the stocks with bars for their % change, the headline and the sources. The background glows green on up days and red on down days. The verbs scale with the move ("edges up", "climbs", "jumps", "soars"), so the wording stays accurate.
 4. **Caption**: opens with the same hook (it's what shows in the feed), lists each stock with 🟢/🔴, adds the headline and a question to invite comments, then hashtags. It gives no buy or sell advice, and headlines that read like advice are filtered out.
 5. **Post**: in **draft mode** (the default) it opens a GitHub issue with the image and caption so you can review them, and GitHub emails you. Once auto-posting is on, it publishes to Instagram through Meta's official API.
 
-It skips weekends, US market holidays, and days that already have a post.
+It posts once a day, and skips a day that already has a post.
 
 ## Try it on your Mac
 
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
-.venv/bin/python -m marketpost build --force   # writes out/post.jpg and out/caption.txt
+.venv/bin/python -m marketpost build                 # writes out/post.jpg and out/caption.txt
+.venv/bin/python -m marketpost build --period week   # or day / month
 ```
 
 ## One-time setup: automatic posting
@@ -49,12 +54,12 @@ Repo: **Settings > Secrets and variables > Actions > Secrets > New repository se
 The Instagram account ID is looked up from the token. Keep the token private: don't paste it into chat, email or code.
 
 ### 6. Test a real post
-**Actions > Daily AI stocks post > Run workflow**: set **mode** to `publish` and tick **force**. The post should appear on your Instagram within a minute or two. If it fails, the log shows Meta's error message.
+**Actions > Daily AI stocks post > Run workflow**: set **mode** to `publish` (and tick **force** if a post was already made today). **period** lets you pick day, week or month by hand. The post should appear on your Instagram within a minute or two. If it fails, the log shows Meta's error message.
 
 ### 7. Turn on auto-posting
 Go to **Settings > Secrets and variables > Actions > Variables > New repository variable**: `DRAFT_MODE` = `false`.
 
-From then on, it posts by itself every weekday at about 5:35 pm Toronto time. To go back to review-first drafts, set `DRAFT_MODE` to `true`.
+From then on, it posts by itself every day at about 5:35 pm Toronto time. To go back to review-first drafts, set `DRAFT_MODE` to `true`.
 
 ### Optional settings (repository variables)
 - `BRAND_HANDLE` (e.g. `@yourhandle`), `BRAND_NAME`, `HASHTAGS`

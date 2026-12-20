@@ -31,7 +31,7 @@ def env(name: str, default: str = "") -> str:
     return os.environ.get(name, "").strip() or default
 
 
-BRAND_NAME = env("BRAND_NAME", "AI Stocks · Daily Close")
+BRAND_NAME = env("BRAND_NAME", "AI Stocks")  # the image adds "· DAILY CLOSE" etc.
 BRAND_HANDLE = env("BRAND_HANDLE", "")
 HASHTAGS = env(
     "HASHTAGS",

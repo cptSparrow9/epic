@@ -12,7 +12,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 from . import config, story
-from .market import Quote
+from .market import DAY, Period, Quote
 from .news import Headline
 
 SIZE = 1080
@@ -108,9 +108,9 @@ def _spaced(d, xy, text: str, f, fill, spacing: float) -> float:
 
 # ---------- sections ----------
 
-def _header(d, day: date) -> None:
+def _header(d, day: date, quotes: list[Quote], period: Period) -> None:
     f = F("Bold", 17)
-    label = config.BRAND_NAME.upper()
+    label = f"{config.BRAND_NAME} · {period.tag}".upper()
     lw = sum(_tw(d, ch, f) + 2.2 for ch in label) - 2.2
     x0, y0 = PAD, 64
     d.rounded_rectangle(s(x0, y0, x0 + lw + 58, y0 + 40), radius=s(20), fill=rgba(VIOLET, 38),
@@ -119,12 +119,15 @@ def _header(d, day: date) -> None:
     _spaced(d, (x0 + 40, y0 + 10), label, f, TEXT, 2.2)
 
     df = F("SemiBold", 21)
-    txt = day.strftime("%a, %b %-d, %Y").upper()
+    if period is DAY:
+        txt = day.strftime("%a, %b %-d, %Y").upper()
+    else:
+        txt = f"{story.date_range(quotes, period)}, {max(q.as_of for q in quotes).year}".upper()
     d.text(s(SIZE - PAD - _tw(d, txt, df), y0 + 9), txt, font=df, fill=TEXT_2)
 
 
-def _hook(d, quotes: list[Quote]) -> int:
-    subject, figure, mood_line = story.hook(quotes)
+def _hook(d, quotes: list[Quote], period: Period) -> int:
+    subject, figure, mood_line = story.hook(quotes, period)
     lead = story.leader(quotes)
     color = UP if lead.pct >= 0 else DOWN
 
@@ -229,7 +232,8 @@ def _footer(d) -> None:
         d.text(s(SIZE - PAD - _tw(d, config.BRAND_HANDLE, hf), y - 1), config.BRAND_HANDLE, font=hf, fill=TEXT)
 
 
-def render(quotes: list[Quote], tracked: int, headline: Headline | None, day: date, out: Path) -> Path:
+def render(quotes: list[Quote], tracked: int, headline: Headline | None, day: date, out: Path,
+           period: Period = DAY) -> Path:
     lead = story.leader(quotes)
     img = _background()
     img = _glow(img, (860, 250), 330, UP if lead.pct >= 0 else DOWN, 70)
@@ -237,8 +241,8 @@ def render(quotes: list[Quote], tracked: int, headline: Headline | None, day: da
 
     layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
-    _header(d, day)
-    y = _hook(d, quotes)
+    _header(d, day, quotes, period)
+    y = _hook(d, quotes, period)
     y = _scoreboard(d, quotes, y)
     if headline:
         _news(d, headline, y)

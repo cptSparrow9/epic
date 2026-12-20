@@ -2,10 +2,11 @@ name: Daily AI stocks post
 
 on:
   schedule:
-    # 5:35 pm Toronto: 21:35 UTC in summer (EDT), 22:35 UTC in winter (EST).
+    # Every day at 5:35 pm Toronto: 21:35 UTC in summer (EDT), 22:35 UTC in winter (EST).
     # Both run; the build step skips whichever one is outside 5-7 pm local time.
-    - cron: "35 21 * * 1-5"
-    - cron: "35 22 * * 1-5"
+    # Weekdays post the daily close, Saturday the week in review, Sunday the month in review.
+    - cron: "35 21 * * *"
+    - cron: "35 22 * * *"
   workflow_dispatch:
     inputs:
       mode:
@@ -13,8 +14,13 @@ on:
         type: choice
         options: [default, draft, publish]
         default: default
+      period:
+        description: "auto = daily on weekdays, weekly on Saturday, monthly on Sunday"
+        type: choice
+        options: [auto, day, week, month]
+        default: auto
       force:
-        description: "Build even if the market was closed or today's post already exists"
+        description: "Post even if today's post already exists"
         type: boolean
         default: false
 
@@ -70,16 +76,15 @@ jobs:
         if: steps.dedupe.outputs.done != 'true'
         env:
           EVENT: ${{ github.event_name }}
-          FORCE: ${{ inputs.force }}
+          PERIOD: ${{ inputs.period || 'auto' }}
           BRAND_NAME: ${{ vars.BRAND_NAME }}
           BRAND_HANDLE: ${{ vars.BRAND_HANDLE }}
           HASHTAGS: ${{ vars.HASHTAGS }}
           WATCHLIST: ${{ vars.WATCHLIST }}
           MAX_STOCKS: ${{ vars.MAX_STOCKS }}
         run: |
-          args="--out out"
+          args="--out out --period $PERIOD"
           [ "$EVENT" = "schedule" ] && args="$args --respect-schedule"
-          [ "$FORCE" = "true" ] && args="$args --force"
           python -m marketpost build $args
 
       - name: Keep a copy as a workflow artifact

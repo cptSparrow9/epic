@@ -4,42 +4,48 @@ from __future__ import annotations
 from datetime import date
 
 from . import config, story
-from .market import Quote
+from .market import DAY, Period, Quote
 from .news import Headline
 
 
-def _emoji(q: Quote) -> str:
-    lead_icon = "🚀" if q.pct >= 8 else "🔻" if q.pct <= -8 else ""
+def _emoji(q: Quote, period: Period) -> str:
+    big = 8 * period.scale
+    lead_icon = "🚀" if q.pct >= big else "🔻" if q.pct <= -big else ""
     dot = "🟢" if q.pct > 0 else "🔴" if q.pct < 0 else "⚪"
     return lead_icon or dot
 
 
-def _line(q: Quote) -> str:
+def _line(q: Quote, period: Period) -> str:
     if abs(q.pct) < 0.005:
         return f"⚪ {q.name} ${q.symbol}: flat at ${q.close:,.2f}"
     sign = "+" if q.pct > 0 else "−"
-    return f"{_emoji(q)} {q.name} ${q.symbol}: {sign}{abs(q.pct):.2f}% to ${q.close:,.2f}"
+    return f"{_emoji(q, period)} {q.name} ${q.symbol}: {sign}{abs(q.pct):.2f}% to ${q.close:,.2f}"
 
 
-def build(quotes: list[Quote], tracked: int, headline: Headline | None, day: date) -> str:
-    subject, figure, mood_line = story.hook(quotes)
+def build(quotes: list[Quote], tracked: int, headline: Headline | None, day: date,
+          period: Period = DAY) -> str:
+    subject, figure, mood_line = story.hook(quotes, period)
     lead = story.leader(quotes)
-    icon = "🚀" if lead.pct >= 4 else "📈" if lead.pct >= 0 else "📉"
+    icon = "🚀" if lead.pct >= 4 * period.scale else "📈" if lead.pct >= 0 else "📉"
     sign = "+" if lead.pct >= 0 else "−"
 
     # The first line is what people see in the feed, so it carries the hook.
     parts = [f"{icon} {subject} {sign}{figure} {mood_line}", ""]
+    when = story.date_range(quotes, period)
+    label = {"day": "Today's", "week": "This week's", "month": "The past month's"}[period.key]
+    if period is not DAY:
+        parts += [f"📅 {period.tag.capitalize()}: markets are closed today, so here's the bigger picture.", ""]
     if len(quotes) < tracked:
-        parts += [f"Today's {len(quotes)} biggest AI-stock moves ({day.strftime('%b %-d')}):"]
+        parts += [f"{label} {len(quotes)} biggest AI-stock moves ({when}):"]
     else:
-        parts += [f"AI stocks at the close ({day.strftime('%b %-d')}):"]
-    parts += [_line(q) for q in quotes]
+        parts += [f"AI stocks, {period.phrase} ({when}):"]
+    parts += [_line(q, period) for q in quotes]
     if headline:
         parts += ["", f"📰 In the news: {headline.title} ({headline.source})"]
     parts += [
         "",
         "💬 Which move surprised you most? Tell us in the comments.",
-        "🔔 Follow for the AI-stock wrap every weekday after the close.",
+        "🔔 Follow for the AI-stock wrap every day.",
         "",
         "Closing prices from Yahoo Finance. For information only, not investment advice.",
         "",

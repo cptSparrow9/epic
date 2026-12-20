@@ -4,7 +4,8 @@
       Fetch AI-stock prices and tech news, write out/post.jpg, out/caption.txt, out/meta.json.
 
   python -m marketpost publish [--video-url URL] [--image-url URL] --caption-file out/caption.txt
-      Post a Reel (video) and/or the image to Instagram; with both, the image is the fallback.
+      Post a Reel and/or the image. With both URLs the image is the Reel's fallback;
+      add --both to post the two of them.
 
   python -m marketpost check-token
       Confirm the Instagram token works; prints the account's username and id.
@@ -112,6 +113,26 @@ def cmd_build(args) -> int:
 
 def cmd_publish(args) -> int:
     text = Path(args.caption_file).read_text()
+    if not args.image_url and not args.video_url:
+        raise instagram.InstagramError("Give --image-url and/or --video-url.")
+
+    if args.both:
+        # Post the image first, then the Reel (so the Reel sits on top of the grid).
+        # Each is tried on its own, so one failing doesn't block the other.
+        failures = []
+        for label, fn, url in [("image", lambda: instagram.publish(args.image_url, text), args.image_url),
+                               ("Reel", lambda: instagram.publish_reel(args.video_url, text, reel.THUMB_MS),
+                                args.video_url)]:
+            if not url:
+                failures.append(f"{label}: no URL")
+                continue
+            try:
+                print(f"Published the {label} to Instagram. Media id: {fn()}")
+            except instagram.InstagramError as exc:
+                print(f"Error: the {label} failed: {exc}", file=sys.stderr)
+                failures.append(label)
+        return 1 if failures else 0
+
     if args.video_url:
         try:
             media_id = instagram.publish_reel(args.video_url, text, reel.THUMB_MS)
@@ -122,8 +143,6 @@ def cmd_publish(args) -> int:
                 raise
             # Don't lose the day: fall back to the image post.
             print(f"Reel failed ({exc}); posting the image instead.")
-    if not args.image_url:
-        raise instagram.InstagramError("Give --image-url and/or --video-url.")
     media_id = instagram.publish(args.image_url, text)
     print(f"Published the image to Instagram. Media id: {media_id}")
     return 0
@@ -156,6 +175,7 @@ def main(argv=None) -> int:
     pub = sub.add_parser("publish", help="post to Instagram")
     pub.add_argument("--image-url", help="public JPEG URL (also the fallback if the Reel fails)")
     pub.add_argument("--video-url", help="public MP4 URL: posts a Reel")
+    pub.add_argument("--both", action="store_true", help="post the image and the Reel (no fallback)")
     pub.add_argument("--caption-file", default="out/caption.txt")
     pub.set_defaults(func=cmd_publish)
 

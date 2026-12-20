@@ -57,7 +57,7 @@ The Instagram account ID is looked up from the token. Keep the token private: do
 ### 6. Switch on GitHub Pages (for Reels)
 Instagram needs the video at a public link that is served as a video, and GitHub Pages does that for free.
 Repo: **Settings > Pages > Build and deployment > Source: Deploy from a branch**, Branch **`post-images`**, folder **`/ (root)`**, then **Save**.
-Videos will then be at `https://cptsparrow9.github.io/epic/posts/…`. If Pages is off, the post falls back to the image.
+Videos will then be at `https://cptsparrow9.github.io/epic/posts/…`. If Pages is off, the Reel fails but the image still posts.
 
 ### 7. Test a real post
 **Actions > Daily AI stocks post > Run workflow**: set **mode** to `publish` (and tick **force** if a post was already made today). **period** lets you pick day, week or month by hand. The post should appear on your Instagram within a minute or two. If it fails, the log shows Meta's error message.
@@ -70,7 +70,7 @@ From then on, it posts by itself every day at about 5:35 pm Toronto time. To go 
 ### Optional settings (repository variables)
 - `BRAND_HANDLE` (e.g. `@yourhandle`; also shown on the Reel's end card), `BRAND_NAME`
 - `HASHTAGS`: the fixed hashtags (default `#AIstocks #stockmarket #techstocks`); stock hashtags are added automatically
-- `POST_FORMAT`: `reel` (default; posts the video, and falls back to the image if it fails) or `image`
+- `POST_FORMAT`: `both` (default: the image and the Reel every day), `reel` (only the video; falls back to the image if it fails) or `image`
 - `WATCHLIST`: your own stocks, e.g. `NVDA,AMD,MSFT,GOOGL,ANT` (5 or fewer means all are shown daily); `MAX_STOCKS` from 1 to 5
 - `IG_API_VERSION` (default `v27.0`): Meta retires each version about two years after release
 - Older app on **Instagram Login** (graph.instagram.com, 60-day tokens)? Set `IG_API_HOST` = `graph.instagram.com`. The **Renew Instagram token** workflow then renews the token twice a month; it needs a `GH_SECRETS_TOKEN` secret (a fine-grained personal access token for this repo with *Secrets: Read and write*). With Unified login, that workflow skips itself.

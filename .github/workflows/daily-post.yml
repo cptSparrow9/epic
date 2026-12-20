@@ -169,10 +169,12 @@ jobs:
           IG_API_VERSION: ${{ vars.IG_API_VERSION }}
           RAW_URL: ${{ steps.upload.outputs.raw_url }}
           VIDEO_URL: ${{ steps.upload.outputs.video_url }}
-          POST_FORMAT: ${{ vars.POST_FORMAT || 'reel' }}
+          POST_FORMAT: ${{ vars.POST_FORMAT || 'both' }}
         run: |
-          # POST_FORMAT: reel (default; falls back to the image if the Reel fails) or image.
-          if [ "$POST_FORMAT" = "reel" ] && [ -n "$VIDEO_URL" ]; then
+          # POST_FORMAT: both (default: image + Reel), reel (falls back to the image if it fails) or image.
+          if [ "$POST_FORMAT" = "both" ] && [ -n "$VIDEO_URL" ]; then
+            python -m marketpost publish --both --video-url "$VIDEO_URL" --image-url "$RAW_URL" --caption-file out/caption.txt
+          elif [ "$POST_FORMAT" = "reel" ] && [ -n "$VIDEO_URL" ]; then
             python -m marketpost publish --video-url "$VIDEO_URL" --image-url "$RAW_URL" --caption-file out/caption.txt
           else
             python -m marketpost publish --image-url "$RAW_URL" --caption-file out/caption.txt

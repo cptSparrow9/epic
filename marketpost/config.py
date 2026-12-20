@@ -33,10 +33,20 @@ def env(name: str, default: str = "") -> str:
 
 BRAND_NAME = env("BRAND_NAME", "AI Stocks")  # the image adds "· DAILY CLOSE" etc.
 BRAND_HANDLE = env("BRAND_HANDLE", "")
-HASHTAGS = env(
-    "HASHTAGS",
-    "#AIstocks #techstocks #stockmarket #artificialintelligence #nasdaq #semiconductors #investing",
-)
+# A few fixed hashtags; each post also gets one per stock shown (see COMPANY_TAGS).
+HASHTAGS = env("HASHTAGS", "#AIstocks #stockmarket #techstocks")
+
+# Hashtags people actually search for each company.
+COMPANY_TAGS = {
+    "NVDA": "#nvidia", "MSFT": "#microsoft", "GOOGL": "#google", "GOOG": "#google",
+    "META": "#meta", "AMZN": "#amazon", "AMD": "#amd", "AVGO": "#broadcom",
+    "TSM": "#tsmc", "ORCL": "#oracle", "PLTR": "#palantir", "ARM": "#armholdings",
+    "ANT": "#anthropic",
+}
+
+
+def company_tag(symbol: str, name: str) -> str:
+    return COMPANY_TAGS.get(symbol) or "#" + "".join(ch for ch in name.lower() if ch.isalnum())
 
 # AI-related stocks to follow (Yahoo Finance symbols) and their display names.
 DEFAULT_WATCHLIST = {

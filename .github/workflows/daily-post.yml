@@ -25,7 +25,7 @@ on:
         default: false
 
 permissions:
-  contents: write   # push images to the post-images branch
+  contents: write   # push media to the post-images branch
   issues: write     # open the draft-review issue
 
 concurrency:
@@ -35,7 +35,7 @@ concurrency:
 jobs:
   post:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
 
@@ -94,7 +94,7 @@ jobs:
           name: post-${{ steps.build.outputs.stamp }}
           path: out/
 
-      - name: Upload image to the post-images branch
+      - name: Upload media to the post-images branch
         id: upload
         if: steps.build.outputs.skip == 'false'
         env:
@@ -106,19 +106,35 @@ jobs:
           if git ls-remote --exit-code --heads origin post-images >/dev/null; then
             git fetch --depth=1 origin post-images
             git worktree add ../imgs FETCH_HEAD
-            cd ../imgs && git switch -C post-images
           else
             git worktree add --orphan -b post-images ../imgs
-            cd ../imgs
           fi
+          cd ../imgs
           mkdir -p posts
+          # Keep only the last 14 days (GitHub Pages sites are capped at 1 GB).
+          cutoff=$(TZ=America/Toronto date -d '14 days ago' +%F)
+          for f in posts/*; do
+            [ -e "$f" ] || continue
+            n=$(basename "$f")
+            if [[ "${n:0:10}" < "$cutoff" ]]; then rm -f "$f"; fi
+          done
           cp "$GITHUB_WORKSPACE/out/post.jpg" "posts/$STAMP.jpg"
           cp "$GITHUB_WORKSPACE/out/caption.txt" "posts/$STAMP.txt"
-          git add posts
-          git commit -m "Post image $STAMP ($MODE)"
-          git push origin post-images
+          [ -f "$GITHUB_WORKSPACE/out/reel.mp4" ] && cp "$GITHUB_WORKSPACE/out/reel.mp4" "posts/$STAMP.mp4"
+          touch .nojekyll   # serve files as-is on GitHub Pages
+          # One fresh commit each time, so old videos don't pile up in history.
+          git checkout -q --orphan fresh
+          git add -A
+          git commit -q -m "Post media $STAMP ($MODE)"
+          git push -f origin fresh:post-images
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          repo="${GITHUB_REPOSITORY#*/}"
           echo "raw_url=https://raw.githubusercontent.com/$GITHUB_REPOSITORY/post-images/posts/$STAMP.jpg" >> "$GITHUB_OUTPUT"
           echo "view_url=https://github.com/$GITHUB_REPOSITORY/blob/post-images/posts/$STAMP.jpg?raw=true" >> "$GITHUB_OUTPUT"
+          if [ -f "posts/$STAMP.mp4" ]; then
+            echo "video_url=https://$owner.github.io/$repo/posts/$STAMP.mp4" >> "$GITHUB_OUTPUT"
+            echo "video_view_url=https://github.com/$GITHUB_REPOSITORY/blob/post-images/posts/$STAMP.mp4" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Draft mode - send the post to me for review
         if: steps.build.outputs.skip == 'false' && steps.mode.outputs.mode == 'draft'
@@ -126,10 +142,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           STAMP: ${{ steps.build.outputs.stamp }}
           VIEW_URL: ${{ steps.upload.outputs.view_url }}
+          VIDEO_VIEW_URL: ${{ steps.upload.outputs.video_view_url }}
         run: |
           {
             echo "Draft Instagram post. It has **not** been published."
             echo
+            [ -n "$VIDEO_VIEW_URL" ] && echo "▶️ **Reel video:** $VIDEO_VIEW_URL" && echo
             echo "![post]($VIEW_URL)"
             echo
             echo "**Caption**"
@@ -150,4 +168,12 @@ jobs:
           IG_API_HOST: ${{ vars.IG_API_HOST }}
           IG_API_VERSION: ${{ vars.IG_API_VERSION }}
           RAW_URL: ${{ steps.upload.outputs.raw_url }}
-        run: python -m marketpost publish --image-url "$RAW_URL" --caption-file out/caption.txt
+          VIDEO_URL: ${{ steps.upload.outputs.video_url }}
+          POST_FORMAT: ${{ vars.POST_FORMAT || 'reel' }}
+        run: |
+          # POST_FORMAT: reel (default; falls back to the image if the Reel fails) or image.
+          if [ "$POST_FORMAT" = "reel" ] && [ -n "$VIDEO_URL" ]; then
+            python -m marketpost publish --video-url "$VIDEO_URL" --image-url "$RAW_URL" --caption-file out/caption.txt
+          else
+            python -m marketpost publish --image-url "$RAW_URL" --caption-file out/caption.txt
+          fi

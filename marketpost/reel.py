@@ -1,0 +1,367 @@
+"""Render the daily post as a short vertical video (Reel): 1080x1920, 30 fps, about 13 s.
+
+Storyboard
+  0.0-2.3 s  hook: label, "<Company> <verb>", the % counts up, mood line, tally
+  2.4-5.0 s  scoreboard: rows slide in one by one, bars grow, % labels count up
+  5.2 s      headline fades in; everything holds so people can read it
+  9.0-13 s   end card: follow prompt
+Soft synthesized plucks mark each step (no third-party music).
+"""
+from __future__ import annotations
+
+import math
+import subprocess
+import tempfile
+import textwrap
+import wave
+from datetime import date
+from pathlib import Path
+
+import imageio_ffmpeg
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
+
+from . import config, story
+from .image import BG_BOTTOM, BG_TOP, DOWN, FONT_DIR, TEXT, TEXT_2, TEXT_3, UP, VIOLET
+from .market import DAY, Period, Quote
+from .news import Headline
+
+W, H = 1080, 1920
+FPS = 30
+DURATION = 13.0
+PAD = 90
+CW = W - 2 * PAD            # content width (keeps clear of the Reels side buttons)
+THUMB_MS = 8000             # frame used as the cover: full scoreboard + headline
+
+ROW_START, ROW_GAP_T, ROW_ANIM = 2.4, 0.35, 0.8
+HEADLINE_T = 5.2
+OUTRO_T = 9.0
+
+
+def F(weight: str, size: int) -> ImageFont.FreeTypeFont:
+    return ImageFont.truetype(str(FONT_DIR / f"Montserrat-{weight}.ttf"), int(size))
+
+
+def ease(x: float) -> float:
+    """Ease-out cubic, clamped to 0..1."""
+    x = min(max(x, 0.0), 1.0)
+    return 1 - (1 - x) ** 3
+
+
+def prog(t: float, start: float, dur: float) -> float:
+    return ease((t - start) / dur)
+
+
+def a(c, alpha: float):
+    return (*c, int(max(0, min(1, alpha)) * 255))
+
+
+# ---------- static background ----------
+
+def _background(color) -> Image.Image:
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    t = np.clip(0.7 * yy / H + 0.3 * xx / W, 0, 1)[..., None]
+    arr = (np.array(BG_TOP) * (1 - t) + np.array(BG_BOTTOM) * t).astype(np.uint8)
+    img = Image.fromarray(arr, "RGB").convert("RGBA")
+
+    layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    for y in range(18, H, 36):
+        for x in range(18, W, 36):
+            d.ellipse((x - 1.4, y - 1.4, x + 1.4, y + 1.4), fill=(255, 255, 255, 16))
+    img = Image.alpha_composite(img, layer)
+
+    for (cx, cy, r, c, al) in [(880, 420, 420, color, 80), (140, 1700, 380, VIOLET, 60)]:
+        g = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        ImageDraw.Draw(g).ellipse((cx - r, cy - r, cx + r, cy + r), fill=(*c, al))
+        img = Image.alpha_composite(img, g.filter(ImageFilter.GaussianBlur(r * 0.45)))
+    return img
+
+
+# ---------- helpers ----------
+
+def _arrow(d, x, cy, size, up, fill) -> float:
+    w, h = size, size * 0.86
+    pts = ([(x, cy + h / 2), (x + w, cy + h / 2), (x + w / 2, cy - h / 2)] if up
+           else [(x, cy - h / 2), (x + w, cy - h / 2), (x + w / 2, cy + h / 2)])
+    d.polygon(pts, fill=fill)
+    return w
+
+
+def _fit(d, text, weight, max_size, max_w, min_size=36):
+    size = max_size
+    while size > min_size and d.textlength(text, font=F(weight, size)) > max_w:
+        size -= 2
+    return F(weight, size), size
+
+
+def _spaced(d, xy, text, f, fill, spacing) -> float:
+    x, y = xy
+    for ch in text:
+        d.text((x, y), ch, font=f, fill=fill)
+        x += d.textlength(ch, font=f) + spacing
+    return x - xy[0] - spacing
+
+
+# ---------- one frame ----------
+
+class Scene:
+    def __init__(self, quotes: list[Quote], headline: Headline | None, day: date, period: Period):
+        self.q = quotes
+        self.headline = headline
+        self.day = day
+        self.period = period
+        self.lead = story.leader(quotes)
+        self.color = UP if self.lead.pct >= 0 else DOWN
+        self.bg = _background(self.color)
+        self.subject, self.figure, self.mood = story.hook(quotes, period)
+        self.ups, self.downs = story.tally(quotes)
+
+        # Bar geometry, shared by all frames.
+        self.row_h = {5: 96, 4: 110}.get(len(quotes), 124)
+        self.row_gap = 12
+        x0 = PAD
+        self.bar_x0, self.bar_x1 = x0 + 360, x0 + CW - 20
+        room = 128
+        pos_max = max(max(q.pct for q in quotes), 0)
+        neg_max = max(-min(q.pct for q in quotes), 0)
+        room_l = room if neg_max else 0
+        room_r = room if pos_max else 0
+        self.px_per_pct = ((self.bar_x1 - self.bar_x0) - room_l - room_r) / ((pos_max + neg_max) or 1)
+        self.mid = self.bar_x0 + room_l + neg_max * self.px_per_pct
+
+    def frame(self, t: float) -> Image.Image:
+        layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        d = ImageDraw.Draw(layer)
+        self._header(d, t)
+        self._hook(d, t)
+        y = self._rows(d, t)
+        y = self._news(d, t, y)
+        f = F("Medium", 22)
+        d.text((PAD, y + 22), "Prices: Yahoo Finance · Not financial advice", font=f,
+               fill=a(TEXT_3, prog(t, HEADLINE_T, 0.6)))
+        img = Image.alpha_composite(self.bg, layer)
+        if t >= OUTRO_T:
+            img = self._outro(img, t)
+        return img.convert("RGB")
+
+    def _header(self, d, t):
+        al = prog(t, 0.0, 0.4)
+        f = F("Bold", 24)
+        label = f"{config.BRAND_NAME} · {self.period.tag}".upper()
+        lw = sum(d.textlength(ch, font=f) + 3 for ch in label) - 3
+        x0, y0 = PAD, 190
+        d.rounded_rectangle((x0, y0, x0 + lw + 76, y0 + 56), radius=28, fill=a(VIOLET, 0.16 * al),
+                            outline=a(VIOLET, 0.55 * al), width=2)
+        d.ellipse((x0 + 24, y0 + 20, x0 + 40, y0 + 36), fill=a(VIOLET, al))
+        _spaced(d, (x0 + 54, y0 + 14), label, f, a(TEXT, al), 3)
+        if self.period is DAY:
+            txt = self.day.strftime("%b %-d, %Y").upper()
+        else:
+            txt = story.date_range(self.q, self.period).upper()
+        df = F("SemiBold", 26)
+        d.text((W - PAD - d.textlength(txt, font=df), y0 + 14), txt, font=df, fill=a(TEXT_2, al))
+
+    def _hook(self, d, t):
+        p = prog(t, 0.2, 0.5)
+        f1, size1 = _fit(d, self.subject, "Black", 96, CW)
+        d.text((PAD, 330 + 40 * (1 - p)), self.subject, font=f1, fill=a(TEXT, p))
+
+        # The figure counts up from zero.
+        c = prog(t, 0.5, 1.3)
+        value = float(self.figure.rstrip("%")) * c
+        y = 330 + size1 * 1.15
+        al = prog(t, 0.5, 0.3)
+        aw = _arrow(d, PAD + 6, y + 104, 86, self.lead.pct >= 0, a(self.color, al))
+        d.text((PAD + aw + 34, y - 8), f"{value:.1f}%", font=F("Black", 196), fill=a(self.color, al))
+
+        pm = prog(t, 1.6, 0.5)
+        mf, _ = _fit(d, self.mood, "SemiBold", 46, CW)
+        my = y + 236
+        d.text((PAD, my), self.mood, font=mf, fill=a(TEXT_2, pm))
+
+        # Tally chip under the mood line.
+        pc = prog(t, 1.8, 0.4)
+        cf = F("Bold", 28)
+        cy = my + 78
+        parts = [(f"{self.ups} up", UP, True), (f"{self.downs} down", DOWN, False)]
+        cw = 30 + sum(d.textlength(s, font=cf) + 50 for s, _, _ in parts)
+        d.rounded_rectangle((PAD, cy, PAD + cw, cy + 64), radius=32, fill=(255, 255, 255, int(18 * pc)),
+                            outline=(255, 255, 255, int(46 * pc)), width=2)
+        x = PAD + 24
+        for s, col, up in parts:
+            x += _arrow(d, x, cy + 32, 22, up, a(col, pc)) + 12
+            d.text((x, cy + 16), s, font=cf, fill=a(TEXT, pc))
+            x += d.textlength(s, font=cf) + 34
+        self.rows_top = int(cy + 64 + 44)
+
+    def _rows(self, d, t) -> int:
+        tf, nf, pf, lf = F("ExtraBold", 34), F("Medium", 21), F("Bold", 30), F("Bold", 28)
+        y = self.rows_top
+        x0, x1 = PAD, PAD + CW
+        for i, q in enumerate(self.q):
+            start = ROW_START + ROW_GAP_T * i
+            ps = prog(t, start, 0.35)
+            if ps <= 0:
+                y += self.row_h + self.row_gap
+                continue
+            dx = -60 * (1 - ps)
+            up = q.pct >= 0
+            col = UP if up else DOWN
+            is_lead = q is self.lead
+            d.rounded_rectangle((x0 + dx, y, x1 + dx, y + self.row_h), radius=24,
+                                fill=(255, 255, 255, int((24 if is_lead else 14) * ps)),
+                                outline=a(col, 0.8 * ps) if is_lead else (255, 255, 255, int(34 * ps)),
+                                width=3 if is_lead else 2)
+            cy = y + self.row_h / 2
+            d.text((x0 + 24 + dx, cy - 36), q.symbol, font=tf, fill=a(TEXT, ps))
+            d.text((x0 + 24 + dx, cy + 6), q.name, font=nf, fill=a(TEXT_3, ps))
+            price = f"${q.close:,.2f}"
+            d.text((x0 + 330 - d.textlength(price, font=pf) + dx, cy - 19), price, font=pf, fill=a(TEXT, ps))
+
+            pb = prog(t, start + 0.1, ROW_ANIM)
+            mid = self.mid + dx
+            d.line((mid, y + 18, mid, y + self.row_h - 18), fill=(255, 255, 255, int(60 * ps)), width=2)
+            length = max(6, abs(q.pct) * self.px_per_pct * pb)
+            label = f"{abs(q.pct) * pb:.2f}%"
+            lw = 20 + 10 + d.textlength(label, font=lf)
+            if up:
+                d.rounded_rectangle((mid, cy - 15, mid + length, cy + 15), radius=15, fill=a(col, ps))
+                lx = mid + length + 16
+            else:
+                d.rounded_rectangle((mid - length, cy - 15, mid, cy + 15), radius=15, fill=a(col, ps))
+                lx = mid - length - 16 - lw
+            _arrow(d, lx, cy, 20, up, a(col, ps))
+            d.text((lx + 30, cy - 18), label, font=lf, fill=a(TEXT, ps))
+            y += self.row_h + self.row_gap
+        return y - self.row_gap
+
+    def _news(self, d, t, top) -> int:
+        """Returns the y just below the headline block (or the rows if none)."""
+        if not self.headline:
+            return top
+        wrapped = textwrap.wrap(self.headline.title, width=44)
+        lines = wrapped[:3]
+        end = int(top + 36 + 40 + 46 * len(lines))
+        p = prog(t, HEADLINE_T, 0.5)
+        if p <= 0:
+            return end
+        y = top + 36 + 20 * (1 - p)
+        lf = F("Bold", 22)
+        w = _spaced(d, (PAD, y), "IN THE NEWS", lf, a(VIOLET, p), 3)
+        d.text((PAD + w + 16, y), f"·  {self.headline.source.upper()}", font=lf, fill=a(TEXT_3, p))
+        y += 40
+        hf = F("Bold", 36)
+        if len(wrapped) > 3:
+            lines[-1] = lines[-1].rstrip(" .,;:") + "…"
+        for line in lines:
+            d.text((PAD, y), line, font=hf, fill=a(TEXT, p))
+            y += 46
+        return end
+
+    def _outro(self, img, t):
+        p = prog(t, OUTRO_T, 0.45)
+        img = img.filter(ImageFilter.GaussianBlur(22 * p))
+        dim = Image.new("RGBA", (W, H), (8, 10, 24, int(205 * p)))
+        img = Image.alpha_composite(img, dim)
+        layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        d = ImageDraw.Draw(layer)
+        pt = prog(t, OUTRO_T + 0.25, 0.5)
+        cy = 720 + 30 * (1 - pt)
+
+        def centered(text, f, y, fill):
+            d.text(((W - d.textlength(text, font=f)) / 2, y), text, font=f, fill=fill)
+
+        centered("Follow", F("Black", 120), cy, a(TEXT, pt))
+        handle = config.BRAND_HANDLE
+        if handle:
+            hf, _ = _fit(d, handle, "ExtraBold", 72, CW)
+            centered(handle, hf, cy + 150, a(self.color, pt))
+            centered("for the daily AI-stock wrap", F("SemiBold", 40), cy + 250, a(TEXT_2, pt))
+        else:
+            centered("for the daily AI-stock wrap", F("SemiBold", 44), cy + 160, a(TEXT_2, pt))
+        centered("Not financial advice", F("Medium", 24), cy + 360, a(TEXT_3, pt))
+        return Image.alpha_composite(img, layer)
+
+
+# ---------- sound ----------
+
+def _sound(path: Path, n_rows: int, has_headline: bool) -> None:
+    """Soft plucks on each step, rising through a pentatonic scale."""
+    sr = 44100
+    n = int(sr * DURATION)
+    out = np.zeros(n, dtype=np.float32)
+    notes = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.5]  # C5 D5 E5 G5 A5 C6 D6 E6
+
+    def pluck(t0: float, freq: float, vol: float = 0.22, decay: float = 7.0):
+        i0 = int(t0 * sr)
+        length = int(sr * 0.9)
+        tt = np.arange(length) / sr
+        tone = (np.sin(2 * np.pi * freq * tt) + 0.35 * np.sin(4 * np.pi * freq * tt)) * np.exp(-decay * tt)
+        tone *= np.minimum(1, tt * 200)  # tiny attack, no click
+        end = min(n, i0 + length)
+        out[i0:end] += vol * tone[: end - i0]
+
+    def whoosh(t0: float, dur: float = 0.5, vol: float = 0.05):
+        i0 = int(t0 * sr)
+        length = int(sr * dur)
+        noise = np.random.default_rng(7).standard_normal(length).astype(np.float32)
+        noise = np.convolve(noise, np.ones(40) / 40, mode="same")  # soften
+        env = np.sin(np.linspace(0, np.pi, length)) ** 2
+        end = min(n, i0 + length)
+        out[i0:end] += vol * (noise * env)[: end - i0]
+
+    whoosh(0.15)
+    pluck(0.5, notes[0])
+    pluck(1.8, notes[2], 0.26)
+    for i in range(n_rows):
+        pluck(ROW_START + ROW_GAP_T * i, notes[min(i + 1, len(notes) - 1)], 0.18)
+    if has_headline:
+        pluck(HEADLINE_T, notes[4], 0.16)
+    whoosh(OUTRO_T, 0.6, 0.06)
+    for k, f in enumerate([notes[3], notes[5], notes[7]]):  # little arpeggio on the end card
+        pluck(OUTRO_T + 0.3 + 0.12 * k, f, 0.18, 5.0)
+
+    out = np.clip(out, -0.95, 0.95)
+    pcm = (out * 32767).astype(np.int16)
+    stereo = np.column_stack([pcm, pcm]).ravel()
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(2)
+        w.setsampwidth(2)
+        w.setframerate(sr)
+        w.writeframes(stereo.tobytes())
+
+
+# ---------- encode ----------
+
+def render(quotes: list[Quote], headline: Headline | None, day: date, out: Path,
+           period: Period = DAY) -> Path:
+    scene = Scene(quotes, headline, day, period)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory() as tmp:
+        wav = Path(tmp) / "sound.wav"
+        _sound(wav, len(quotes), headline is not None)
+        cmd = [
+            imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-loglevel", "error",
+            "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
+            "-i", str(wav),
+            "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p",
+            "-profile:v", "high", "-r", str(FPS), "-g", str(FPS * 2),
+            "-c:a", "aac", "-b:a", "128k", "-ar", "44100",
+            "-shortest", "-movflags", "+faststart", str(out),
+        ]
+        proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
+        frames = int(DURATION * FPS)
+        for i in range(frames):
+            proc.stdin.write(scene.frame(i / FPS).tobytes())
+        proc.stdin.close()
+        if proc.wait() != 0:
+            raise RuntimeError("ffmpeg failed to encode the reel")
+    return out
+
+
+def cover_frame(quotes: list[Quote], headline: Headline | None, day: date, out: Path,
+                period: Period = DAY) -> Path:
+    """Still of the finished scoreboard, handy for previews."""
+    Scene(quotes, headline, day, period).frame(THUMB_MS / 1000).save(out, "JPEG", quality=92)
+    return out

@@ -22,6 +22,17 @@ def _line(q: Quote, period: Period) -> str:
     return f"{_emoji(q, period)} {q.name} ${q.symbol}: {sign}{abs(q.pct):.2f}% to ${q.close:,.2f}"
 
 
+def hashtags(quotes: list[Quote]) -> str:
+    """The fixed tags plus one per stock shown, without duplicates (Instagram allows 30)."""
+    tags = config.HASHTAGS.split() + [config.company_tag(q.symbol, q.name) for q in quotes]
+    seen, out = set(), []
+    for tag in tags:
+        if tag.lower() not in seen:
+            seen.add(tag.lower())
+            out.append(tag)
+    return " ".join(out[:30])
+
+
 def build(quotes: list[Quote], tracked: int, headline: Headline | None, day: date,
           period: Period = DAY) -> str:
     subject, figure, mood_line = story.hook(quotes, period)
@@ -49,6 +60,6 @@ def build(quotes: list[Quote], tracked: int, headline: Headline | None, day: dat
         "",
         "Closing prices from Yahoo Finance. For information only, not investment advice.",
         "",
-        config.HASHTAGS,
+        hashtags(quotes),
     ]
     return "\n".join(parts)[:2200]  # Instagram's caption limit

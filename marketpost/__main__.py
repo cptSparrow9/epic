@@ -3,8 +3,8 @@
   python -m marketpost build [--out out] [--period auto|day|week|month] [--respect-schedule]
       Fetch AI-stock prices and tech news, write out/post.jpg, out/caption.txt, out/meta.json.
 
-  python -m marketpost publish --image-url URL --caption-file out/caption.txt
-      Post to Instagram (needs IG_USER_ID and IG_ACCESS_TOKEN).
+  python -m marketpost publish [--video-url URL] [--image-url URL] --caption-file out/caption.txt
+      Post a Reel (video) and/or the image to Instagram; with both, the image is the fallback.
 
   python -m marketpost check-token
       Confirm the Instagram token works; prints the account's username and id.
@@ -21,7 +21,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from . import caption, config, image, instagram, market, news
+from . import caption, config, image, instagram, market, news, reel
 
 
 def _github_output(**values) -> None:
@@ -91,6 +91,9 @@ def cmd_build(args) -> int:
 
     out = Path(args.out)
     image.render(shown, len(quotes), top, today, out / "post.jpg", period)
+    if not args.no_reel:
+        print("Rendering the Reel video…")
+        reel.render(shown, top, today, out / "reel.mp4", period)
     text = caption.build(shown, len(quotes), top, today, period)
     (out / "caption.txt").write_text(text)
     meta = {
@@ -109,8 +112,20 @@ def cmd_build(args) -> int:
 
 def cmd_publish(args) -> int:
     text = Path(args.caption_file).read_text()
+    if args.video_url:
+        try:
+            media_id = instagram.publish_reel(args.video_url, text, reel.THUMB_MS)
+            print(f"Published the Reel to Instagram. Media id: {media_id}")
+            return 0
+        except instagram.InstagramError as exc:
+            if not args.image_url:
+                raise
+            # Don't lose the day: fall back to the image post.
+            print(f"Reel failed ({exc}); posting the image instead.")
+    if not args.image_url:
+        raise instagram.InstagramError("Give --image-url and/or --video-url.")
     media_id = instagram.publish(args.image_url, text)
-    print(f"Published to Instagram. Media id: {media_id}")
+    print(f"Published the image to Instagram. Media id: {media_id}")
     return 0
 
 
@@ -132,13 +147,15 @@ def main(argv=None) -> int:
 
     b = sub.add_parser("build", help="make the image and caption")
     b.add_argument("--out", default="out")
+    b.add_argument("--no-reel", action="store_true", help="skip rendering the video")
     b.add_argument("--period", choices=["auto", "day", "week", "month"], default="auto",
                    help="auto: weekdays daily, Saturday weekly, Sunday monthly, holidays weekly")
     b.add_argument("--respect-schedule", action="store_true", help="only run near 5:30 pm Toronto time")
     b.set_defaults(func=cmd_build)
 
     pub = sub.add_parser("publish", help="post to Instagram")
-    pub.add_argument("--image-url", required=True)
+    pub.add_argument("--image-url", help="public JPEG URL (also the fallback if the Reel fails)")
+    pub.add_argument("--video-url", help="public MP4 URL: posts a Reel")
     pub.add_argument("--caption-file", default="out/caption.txt")
     pub.set_defaults(func=cmd_publish)
 

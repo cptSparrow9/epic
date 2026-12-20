@@ -81,39 +81,53 @@ def check() -> tuple[str, str]:
     return _call("GET", uid, token, fields="username").get("username", "?"), uid
 
 
-def wait_for_url(url: str, timeout: int = 90) -> None:
-    """Make sure the image is publicly reachable before Instagram fetches it."""
+def wait_for_url(url: str, kind: str = "image", timeout: int = 90) -> None:
+    """Make sure the file is publicly reachable (with the right type) before Instagram fetches it."""
     deadline = time.time() + timeout
     while True:
         try:
-            r = requests.get(url, timeout=20)
-            if r.status_code == 200 and r.headers.get("content-type", "").startswith("image/"):
+            r = requests.head(url, timeout=20, allow_redirects=True)
+            if r.status_code == 200 and r.headers.get("content-type", "").startswith(f"{kind}/"):
                 return
         except requests.RequestException:
             pass
         if time.time() > deadline:
-            raise InstagramError(f"Image is not publicly reachable: {url} (is the repo public?)")
+            hint = "is the repo public?" if kind == "image" else "is GitHub Pages switched on?"
+            raise InstagramError(f"{kind.title()} is not publicly reachable: {url} ({hint})")
         time.sleep(5)
+
+
+def _wait_container(container: str, token: str, tries: int, every: int) -> None:
+    for _ in range(tries):
+        status = _call("GET", container, token, fields="status_code").get("status_code")
+        if status == "FINISHED":
+            return
+        if status in ("ERROR", "EXPIRED"):
+            raise InstagramError(f"Instagram could not process the media (status {status}).")
+        time.sleep(every)
+    raise InstagramError("Timed out waiting for Instagram to process the media.")
 
 
 def publish(image_url: str, caption: str) -> str:
     """Create a media container, wait for it, publish it. Returns the media id."""
     token = _token()
     uid = _user_id(token)
-    wait_for_url(image_url)
+    wait_for_url(image_url, kind="image")
 
     container = _call("POST", f"{uid}/media", token, image_url=image_url, caption=caption)["id"]
+    _wait_container(container, token, tries=30, every=5)
+    return _call("POST", f"{uid}/media_publish", token, creation_id=container)["id"]
 
-    for _ in range(30):
-        status = _call("GET", container, token, fields="status_code").get("status_code")
-        if status == "FINISHED":
-            break
-        if status in ("ERROR", "EXPIRED"):
-            raise InstagramError(f"Instagram could not process the image (status {status}).")
-        time.sleep(5)
-    else:
-        raise InstagramError("Timed out waiting for Instagram to process the image.")
 
+def publish_reel(video_url: str, caption: str, thumb_offset_ms: int = 8000) -> str:
+    """Publish a Reel (also shown in the main feed). Returns the media id."""
+    token = _token()
+    uid = _user_id(token)
+    wait_for_url(video_url, kind="video", timeout=300)  # GitHub Pages can take a minute or two
+
+    container = _call("POST", f"{uid}/media", token, media_type="REELS", video_url=video_url,
+                      caption=caption, share_to_feed="true", thumb_offset=str(thumb_offset_ms))["id"]
+    _wait_container(container, token, tries=60, every=10)  # video processing: up to 10 minutes
     return _call("POST", f"{uid}/media_publish", token, creation_id=container)["id"]
 
 

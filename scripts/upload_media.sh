@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Upload one post's media to the post-images branch (served by GitHub Pages).
 #   scripts/upload_media.sh <stamp> <dir with post.jpg, caption.txt, reel.mp4> <mode>
-# Prints raw_url=, view_url=, video_url=, video_view_url= lines.
+# Prints raw_url=, view_url=, video_url=, video_view_url=, story_url= lines.
 set -euo pipefail
 STAMP="$1"; SRC="$(cd "$2" && pwd)"; MODE="$3"
 WT="$(mktemp -d)/imgs"
@@ -27,6 +27,7 @@ fi
   cp "$SRC/post.jpg" "posts/$STAMP.jpg"
   cp "$SRC/caption.txt" "posts/$STAMP.txt"
   if [ -f "$SRC/reel.mp4" ]; then cp "$SRC/reel.mp4" "posts/$STAMP.mp4"; fi
+  if [ -f "$SRC/story.jpg" ]; then cp "$SRC/story.jpg" "posts/$STAMP-story.jpg"; fi
   touch .nojekyll
   # One fresh commit each time, so old videos don't pile up in history.
   git checkout -q --orphan "fresh-$STAMP"
@@ -40,6 +41,9 @@ owner="$(echo "$GITHUB_REPOSITORY_OWNER" | tr "[:upper:]" "[:lower:]")"
 repo="${GITHUB_REPOSITORY#*/}"
 echo "raw_url=https://raw.githubusercontent.com/$GITHUB_REPOSITORY/post-images/posts/$STAMP.jpg"
 echo "view_url=https://github.com/$GITHUB_REPOSITORY/blob/post-images/posts/$STAMP.jpg?raw=true"
+if [ -f "$SRC/story.jpg" ]; then
+  echo "story_url=https://raw.githubusercontent.com/$GITHUB_REPOSITORY/post-images/posts/$STAMP-story.jpg"
+fi
 if [ -f "$SRC/reel.mp4" ]; then
   echo "video_url=https://$owner.github.io/$repo/posts/$STAMP.mp4"
   echo "video_view_url=https://github.com/$GITHUB_REPOSITORY/blob/post-images/posts/$STAMP.mp4"

@@ -142,3 +142,70 @@ def refresh(out_file: Path) -> int:
     out_file.write_text(body["access_token"])
     out_file.chmod(0o600)
     return int(body.get("expires_in", 0)) // 86400
+
+
+def publish_story(image_url: str) -> str:
+    """Publish an image Story (visible for 24 hours). Returns the media id."""
+    token = _token()
+    uid = _user_id(token)
+    wait_for_url(image_url, kind="image")
+    container = _call("POST", f"{uid}/media", token, media_type="STORIES", image_url=image_url)["id"]
+    _wait_container(container, token, tries=30, every=5)
+    return _call("POST", f"{uid}/media_publish", token, creation_id=container)["id"]
+
+
+# ---------- reading stats (for the weekly report) ----------
+
+MEDIA_FIELDS = "id,caption,media_type,media_product_type,timestamp,like_count,comments_count,permalink"
+
+
+def account() -> dict:
+    """Username and follower count (needs only instagram_basic)."""
+    token = _token()
+    uid = _user_id(token)
+    return _call("GET", uid, token, fields="username,followers_count,media_count")
+
+
+def recent_media(since_ts: float, limit: int = 200) -> list[dict]:
+    """Posts and Reels published after since_ts (unix time), newest first."""
+    from datetime import datetime
+
+    token = _token()
+    uid = _user_id(token)
+    out, after = [], None
+    while len(out) < limit:
+        params = {"fields": MEDIA_FIELDS, "limit": "50"}
+        if after:
+            params["after"] = after
+        page = _call("GET", f"{uid}/media", token, **params)
+        items = page.get("data", [])
+        for m in items:
+            ts = datetime.strptime(m["timestamp"], "%Y-%m-%dT%H:%M:%S%z").timestamp()
+            if ts < since_ts:
+                return out
+            m["ts"] = ts
+            out.append(m)
+        after = page.get("paging", {}).get("cursors", {}).get("after")
+        if not items or not page.get("paging", {}).get("next"):
+            break
+    return out
+
+
+class NoInsights(InstagramError):
+    """The token lacks instagram_manage_insights."""
+
+
+def media_insights(media_id: str) -> dict:
+    """Reach, views, saves, shares for one post (needs instagram_manage_insights).
+    Returns {} if Instagram has no data for that post yet."""
+    token = _token()
+    for metrics in ("reach,views,saved,shares,total_interactions", "reach,saved,shares"):
+        try:
+            body = _call("GET", f"{media_id}/insights", token, metric=metrics)
+            return {d["name"]: (d.get("values") or [{}])[0].get("value", 0) for d in body.get("data", [])}
+        except InstagramError as exc:
+            msg = str(exc).lower()
+            if "permission" in msg or "(#10)" in msg or "(#200)" in msg or "403" in msg:
+                raise NoInsights(str(exc)) from exc
+            continue  # a metric not offered for this kind of post: try the smaller set
+    return {}

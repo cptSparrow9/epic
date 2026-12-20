@@ -1,0 +1,65 @@
+name: Weekly Instagram report
+
+# Every Monday morning: a GitHub issue with last week's performance by theme,
+# format (image vs Reel) and day, the top posts, and follower growth.
+# GitHub emails you when the issue opens.
+
+on:
+  schedule:
+    - cron: "0 14 * * 1"   # Mondays, 9 am Toronto in winter (10 am in summer)
+  workflow_dispatch:
+    inputs:
+      days:
+        description: "How many days to cover"
+        default: "7"
+
+permissions:
+  contents: write   # keep follower history on the stats branch
+  issues: write     # open the report issue
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Get follower history
+        run: |
+          mkdir -p "$RUNNER_TEMP/stats"
+          if git fetch -q --depth=1 origin stats 2>/dev/null; then
+            git show FETCH_HEAD:followers.csv > "$RUNNER_TEMP/stats/followers.csv" 2>/dev/null || true
+          fi
+
+      - name: Build the report
+        env:
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          IG_API_HOST: ${{ vars.IG_API_HOST }}
+          IG_API_VERSION: ${{ vars.IG_API_VERSION }}
+          DAYS: ${{ inputs.days || '7' }}
+        run: python -m marketpost report --days "$DAYS" --out report.md --followers-file "$RUNNER_TEMP/stats/followers.csv"
+
+      - name: Save follower history
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          WT="$RUNNER_TEMP/stats-wt"
+          git worktree add -q --orphan -b stats-new "$WT"
+          cp "$RUNNER_TEMP/stats/followers.csv" "$WT/followers.csv"
+          cd "$WT"
+          git add followers.csv
+          git commit -q -m "Follower count $(date +%F)"
+          git push -q -f origin HEAD:stats
+
+      - name: Open the report issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh issue create --title "$(cat report.title)" --body-file report.md

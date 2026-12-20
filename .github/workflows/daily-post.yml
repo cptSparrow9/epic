@@ -93,6 +93,7 @@ jobs:
           MODE: ${{ steps.mode.outputs.mode }}
           PERIOD: ${{ inputs.period || 'auto' }}
           POST_FORMAT: ${{ vars.POST_FORMAT || 'both' }}
+          STORIES: ${{ vars.STORIES || 'true' }}
           GH_TOKEN: ${{ github.token }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
@@ -123,7 +124,7 @@ jobs:
             stamp=$(python -c "import json;print(json.load(open('$out/meta.json'))['stamp'])")
 
             # Upload; sets raw_url, view_url, video_url, video_view_url.
-            raw_url=""; view_url=""; video_url=""; video_view_url=""
+            raw_url=""; view_url=""; video_url=""; video_view_url=""; story_url=""
             if ! urls=$(scripts/upload_media.sh "$stamp" "$out" "$MODE"); then
               echo "::error::$t: upload failed"; failed="$failed $t"; echo "::endgroup::"; continue
             fi
@@ -136,6 +137,7 @@ jobs:
                 if [ -n "$video_view_url" ]; then echo "▶️ **Reel video:** $video_view_url"; echo; fi
                 echo "![post]($view_url)"
                 echo
+                if [ -n "$story_url" ]; then echo "**Story:**"; echo; echo "<img src=\"$story_url\" width=\"270\">"; echo; fi
                 echo "**Caption**"
                 echo
                 echo '```'
@@ -154,6 +156,8 @@ jobs:
               else
                 args=(--image-url "$raw_url")
               fi
+              # STORIES: true (default) also shares a vertical summary to the Story.
+              if [ "$STORIES" != "false" ] && [ -n "$story_url" ]; then args+=(--story-url "$story_url"); fi
               python -m marketpost publish "${args[@]}" --caption-file "$out/caption.txt" || failed="$failed $t"
             fi
             echo "::endgroup::"

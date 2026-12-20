@@ -218,9 +218,18 @@ class Scene:
                                 width=3 if is_lead else 2)
             cy = y + self.row_h / 2
             d.text((x0 + 24 + dx, cy - 36), q.ticker or q.symbol, font=tf, fill=a(TEXT, ps))
-            d.text((x0 + 24 + dx, cy + 6), q.name, font=nf, fill=a(TEXT_3, ps))
             price = fmt_price(q.close, self.theme.currency)
-            d.text((x0 + 330 - d.textlength(price, font=pf) + dx, cy - 19), price, font=pf, fill=a(TEXT, ps))
+            price_left = x0 + 330 - d.textlength(price, font=pf)
+            # Long names ("JPMorgan Chase") shrink so they never touch the price.
+            room = price_left - (x0 + 24) - 14
+            name, size = q.name, 21
+            while size > 15 and d.textlength(name, font=F("Medium", size)) > room:
+                size -= 1
+            nf_fit = F("Medium", size)
+            while d.textlength(name, font=nf_fit) > room and len(name) > 4:
+                name = name[:-2].rstrip() + "…"
+            d.text((x0 + 24 + dx, cy + 6), name, font=nf_fit, fill=a(TEXT_3, ps))
+            d.text((price_left + dx, cy - 19), price, font=pf, fill=a(TEXT, ps))
 
             pb = prog(t, start + 0.1, ROW_ANIM)
             mid = self.mid + dx
@@ -367,4 +376,24 @@ def cover_frame(quotes: list[Quote], headline: Headline | None, day: date, out: 
                 period: Period = DAY, theme: Theme = AI) -> Path:
     """Still of the finished scoreboard, handy for previews."""
     Scene(quotes, headline, day, period, theme).frame(THUMB_MS / 1000).save(out, "JPEG", quality=92)
+    return out
+
+
+def story_image(quotes: list[Quote], headline: Headline | None, day: date, out: Path,
+                period: Period = DAY, theme: Theme = AI) -> Path:
+    """A 1080x1920 Story: the finished scoreboard plus a pointer to the profile."""
+    img = Scene(quotes, headline, day, period, theme).frame(THUMB_MS / 1000).convert("RGBA")
+    layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    handle = config.BRAND_HANDLE
+    text = f"Today's Reel is on {handle}" if handle else "Today's Reel is on our profile"
+    f = F("Bold", 34)
+    tw = d.textlength(text, font=f)
+    w, h = tw + 96, 84
+    x0, y0 = (W - w) / 2, 1660   # above the Story reply bar
+    color = UP if story.leader(quotes).pct >= 0 else DOWN
+    d.rounded_rectangle((x0, y0, x0 + w, y0 + h), radius=42, fill=(*color, 235))
+    d.text((x0 + 48, y0 + 21), text, font=f, fill=(8, 10, 24, 255))
+    out.parent.mkdir(parents=True, exist_ok=True)
+    Image.alpha_composite(img, layer).convert("RGB").save(out, "JPEG", quality=92)
     return out

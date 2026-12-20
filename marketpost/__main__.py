@@ -4,9 +4,12 @@
                             [--period auto|day|week|month] [--respect-schedule] [--no-reel]
       Fetch prices and news for a theme; write post.jpg, reel.mp4, caption.txt, meta.json.
 
-  python -m marketpost publish [--video-url URL] [--image-url URL] --caption-file out/caption.txt
+  python -m marketpost publish [--video-url URL] [--image-url URL] [--story-url URL] --caption-file out/caption.txt
       Post a Reel and/or the image. With both URLs the image is the Reel's fallback;
       add --both to post the two of them.
+
+  python -m marketpost report [--days 7] [--out report.md] [--followers-file followers.csv]
+      Weekly performance report: themes, formats, days, top posts, follower change.
 
   python -m marketpost check-token
       Confirm the Instagram token works; prints the account's username and id.
@@ -93,6 +96,7 @@ def cmd_build(args) -> int:
 
     out = Path(args.out)
     image.render(shown, len(quotes), top, today, out / "post.jpg", period, theme)
+    reel.story_image(shown, top, today, out / "story.jpg", period, theme)
     if not args.no_reel:
         print("Rendering the Reel video…")
         reel.render(shown, top, today, out / "reel.mp4", period, theme)
@@ -114,9 +118,20 @@ def cmd_build(args) -> int:
 
 
 def cmd_publish(args) -> int:
+    code = _publish_posts(args) if (args.image_url or args.video_url) else 0
+    if args.story_url:
+        try:
+            print(f"Published the Story. Media id: {instagram.publish_story(args.story_url)}")
+        except instagram.InstagramError as exc:
+            print(f"Error: the Story failed: {exc}", file=sys.stderr)
+            code = 1
+    if not (args.image_url or args.video_url or args.story_url):
+        raise instagram.InstagramError("Give --image-url, --video-url and/or --story-url.")
+    return code
+
+
+def _publish_posts(args) -> int:
     text = Path(args.caption_file).read_text()
-    if not args.image_url and not args.video_url:
-        raise instagram.InstagramError("Give --image-url and/or --video-url.")
 
     if args.both:
         # Post the image first, then the Reel (so the Reel sits on top of the grid).
@@ -150,6 +165,16 @@ def cmd_publish(args) -> int:
     return 0
 
 
+def cmd_report(args) -> int:
+    from . import report
+
+    title, body = report.build(args.days, Path(args.followers_file) if args.followers_file else None)
+    Path(args.out).write_text(body)
+    Path(args.out).with_suffix(".title").write_text(title)
+    print(title + "\n\n" + body)
+    return 0
+
+
 def cmd_check(_args) -> int:
     username, uid = instagram.check()
     print(f"Token works for Instagram account @{username} (user id {uid})")
@@ -179,8 +204,15 @@ def main(argv=None) -> int:
     pub.add_argument("--image-url", help="public JPEG URL (also the fallback if the Reel fails)")
     pub.add_argument("--video-url", help="public MP4 URL: posts a Reel")
     pub.add_argument("--both", action="store_true", help="post the image and the Reel (no fallback)")
+    pub.add_argument("--story-url", help="public 1080x1920 JPEG URL: also posts it as a Story")
     pub.add_argument("--caption-file", default="out/caption.txt")
     pub.set_defaults(func=cmd_publish)
+
+    rp = sub.add_parser("report", help="weekly performance report (markdown)")
+    rp.add_argument("--days", type=int, default=7)
+    rp.add_argument("--out", default="report.md")
+    rp.add_argument("--followers-file", help="CSV of past follower counts, appended to")
+    rp.set_defaults(func=cmd_report)
 
     c = sub.add_parser("check-token", help="check the Instagram token")
     c.set_defaults(func=cmd_check)

@@ -23,7 +23,7 @@ For each post, GitHub Actions:
 
 **Every Monday** a second workflow opens a GitHub issue with a **weekly report**: followers and growth, totals, a breakdown by theme, by format (image vs Reel) and by day, the top 3 posts, and plain-language takeaways ("Crypto posts did best…", "Reels got 2.3× the likes…").
 
-The workflow runs every hour; each theme posts once a day, during the 3 hours from its posting hour, so a late GitHub run still posts.
+The workflow runs every 15 minutes; each theme posts once a day, during the 3 hours from its posting hour, so a skipped or late GitHub run doesn't lose the day. A theme counts as done only once something was published (or a draft opened).
 
 ## Try it on your Mac
 
@@ -76,7 +76,7 @@ Videos will then be at `https://cptsparrow9.github.io/epic/posts/…`. If Pages 
 ### 8. Turn on auto-posting
 Go to **Settings > Secrets and variables > Actions > Variables > New repository variable**: `DRAFT_MODE` = `false`.
 
-From then on, it posts by itself every day: AI stocks at about 5:35 pm, US banks 6:35, Canadian banks 7:35 and crypto 8:35 (Toronto time). To go back to review-first drafts, set `DRAFT_MODE` to `true`.
+From then on, it posts by itself every day: AI stocks from about 5 pm, US banks 6 pm, Canadian banks 7 pm and crypto 8 pm (Toronto time). To go back to review-first drafts, set `DRAFT_MODE` to `true`.
 
 ### Weekly report: add reach, views, saves and shares (optional)
 The report works with your current token (likes, comments, followers). For reach, views, saves and shares, add a permission:

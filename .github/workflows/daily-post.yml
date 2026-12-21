@@ -2,10 +2,11 @@ name: Daily market posts
 
 on:
   schedule:
-    # Every hour at :35. Each theme posts once a day, from its hour (Toronto time):
-    # AI stocks 17:00, US banks 18:00, Canadian banks 19:00, crypto 20:00 (see themes.py).
-    # A late run still posts; a theme's window is 3 hours.
-    - cron: "35 * * * *"
+    # Every 15 minutes (GitHub often skips scheduled runs, so check often; runs with
+    # nothing due finish in seconds). Each theme posts once a day, from its hour
+    # (Toronto time): AI stocks 17:00, US banks 18:00, Canadian banks 19:00,
+    # crypto 20:00 (see themes.py). A theme's window is 3 hours.
+    - cron: "7,22,37,52 * * * *"
   workflow_dispatch:
     inputs:
       theme:

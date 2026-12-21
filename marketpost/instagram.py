@@ -97,6 +97,22 @@ def wait_for_url(url: str, kind: str = "image", timeout: int = 90) -> None:
         time.sleep(5)
 
 
+def _publish_container(uid: str, container: str, token: str) -> str:
+    """media_publish, retrying while Instagram says the media isn't ready yet.
+    Before each retry, check the container wasn't published already (no duplicates)."""
+    for attempt in range(6):
+        try:
+            return _call("POST", f"{uid}/media_publish", token, creation_id=container)["id"]
+        except InstagramError as exc:
+            if "not available" not in str(exc).lower() and "not ready" not in str(exc).lower():
+                raise
+            time.sleep(10 * (attempt + 1))
+            status = _call("GET", container, token, fields="status_code").get("status_code")
+            if status == "PUBLISHED":
+                return f"(container {container}, published)"
+    raise InstagramError("Instagram kept saying the media isn't ready (Media ID is not available).")
+
+
 def _wait_container(container: str, token: str, tries: int, every: int) -> None:
     for _ in range(tries):
         status = _call("GET", container, token, fields="status_code").get("status_code")
@@ -116,7 +132,7 @@ def publish(image_url: str, caption: str) -> str:
 
     container = _call("POST", f"{uid}/media", token, image_url=image_url, caption=caption)["id"]
     _wait_container(container, token, tries=30, every=5)
-    return _call("POST", f"{uid}/media_publish", token, creation_id=container)["id"]
+    return _publish_container(uid, container, token)
 
 
 def publish_reel(video_url: str, caption: str, thumb_offset_ms: int = 8000) -> str:
@@ -128,7 +144,7 @@ def publish_reel(video_url: str, caption: str, thumb_offset_ms: int = 8000) -> s
     container = _call("POST", f"{uid}/media", token, media_type="REELS", video_url=video_url,
                       caption=caption, share_to_feed="true", thumb_offset=str(thumb_offset_ms))["id"]
     _wait_container(container, token, tries=60, every=10)  # video processing: up to 10 minutes
-    return _call("POST", f"{uid}/media_publish", token, creation_id=container)["id"]
+    return _publish_container(uid, container, token)
 
 
 def refresh(out_file: Path) -> int:
@@ -151,7 +167,7 @@ def publish_story(image_url: str) -> str:
     wait_for_url(image_url, kind="image")
     container = _call("POST", f"{uid}/media", token, media_type="STORIES", image_url=image_url)["id"]
     _wait_container(container, token, tries=30, every=5)
-    return _call("POST", f"{uid}/media_publish", token, creation_id=container)["id"]
+    return _publish_container(uid, container, token)
 
 
 # ---------- reading stats (for the weekly report) ----------

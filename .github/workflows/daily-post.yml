@@ -146,7 +146,11 @@ jobs:
                 echo
                 echo "To publish posts automatically, set the repository variable DRAFT_MODE to false."
               } > "$out/body.md"
-              gh issue create --title "Draft post $stamp" --body-file "$out/body.md" || failed="$failed $t"
+              if gh issue create --title "Draft post $stamp" --body-file "$out/body.md"; then
+                scripts/mark_done.sh "$stamp" "draft" || true
+              else
+                failed="$failed $t"
+              fi
             else
               # POST_FORMAT: both (default: image + Reel), reel (falls back to the image) or image.
               if [ "$POST_FORMAT" = "both" ] && [ -n "$video_url" ]; then
@@ -158,7 +162,10 @@ jobs:
               fi
               # STORIES: true (default) also shares a vertical summary to the Story.
               if [ "$STORIES" != "false" ] && [ -n "$story_url" ]; then args+=(--story-url "$story_url"); fi
-              python -m marketpost publish "${args[@]}" --caption-file "$out/caption.txt" || failed="$failed $t"
+              rec="$out/published.txt"; : > "$rec"
+              python -m marketpost publish "${args[@]}" --caption-file "$out/caption.txt" --record "$rec" || failed="$failed $t"
+              # Anything published counts as done for today, so a rerun never duplicates it.
+              if [ -s "$rec" ]; then scripts/mark_done.sh "$stamp" "$(tr '\n' ' ' < "$rec")" || true; fi
             fi
             echo "::endgroup::"
           done

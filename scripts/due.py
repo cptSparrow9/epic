@@ -30,7 +30,9 @@ existing = Path(args.existing).read_text() if args.existing and Path(args.existi
 
 due = []
 for key, theme in THEMES.items():
-    done = f"posts/{today}-{key}-" in existing
+    # Done = a post for this theme today that was published (or opened as a draft).
+    done = any(line.startswith(f"posts/{today}-{key}-") and line.endswith(".done")
+               for line in existing.splitlines())
     if args.manual:
         if args.theme in ("all", key) and (args.force or not done):
             due.append(key)

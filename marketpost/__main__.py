@@ -117,11 +117,27 @@ def cmd_build(args) -> int:
     return 0
 
 
+PUBLISHED: list[str] = []
+
+
+def _record(item: str) -> None:
+    PUBLISHED.append(item)
+    if _RECORD:
+        with open(_RECORD, "a") as fh:
+            fh.write(item + "\n")
+
+
+_RECORD = None
+
+
 def cmd_publish(args) -> int:
+    global _RECORD
+    _RECORD = args.record
     code = _publish_posts(args) if (args.image_url or args.video_url) else 0
     if args.story_url:
         try:
             print(f"Published the Story. Media id: {instagram.publish_story(args.story_url)}")
+            _record("story")
         except instagram.InstagramError as exc:
             print(f"Error: the Story failed: {exc}", file=sys.stderr)
             code = 1
@@ -145,6 +161,7 @@ def _publish_posts(args) -> int:
                 continue
             try:
                 print(f"Published the {label} to Instagram. Media id: {fn()}")
+                _record(label.lower())
             except instagram.InstagramError as exc:
                 print(f"Error: the {label} failed: {exc}", file=sys.stderr)
                 failures.append(label)
@@ -154,6 +171,7 @@ def _publish_posts(args) -> int:
         try:
             media_id = instagram.publish_reel(args.video_url, text, reel.THUMB_MS)
             print(f"Published the Reel to Instagram. Media id: {media_id}")
+            _record("reel")
             return 0
         except instagram.InstagramError as exc:
             if not args.image_url:
@@ -162,6 +180,7 @@ def _publish_posts(args) -> int:
             print(f"Reel failed ({exc}); posting the image instead.")
     media_id = instagram.publish(args.image_url, text)
     print(f"Published the image to Instagram. Media id: {media_id}")
+    _record("image")
     return 0
 
 
@@ -205,6 +224,7 @@ def main(argv=None) -> int:
     pub.add_argument("--video-url", help="public MP4 URL: posts a Reel")
     pub.add_argument("--both", action="store_true", help="post the image and the Reel (no fallback)")
     pub.add_argument("--story-url", help="public 1080x1920 JPEG URL: also posts it as a Story")
+    pub.add_argument("--record", help="file to append each published item to (image, reel, story)")
     pub.add_argument("--caption-file", default="out/caption.txt")
     pub.set_defaults(func=cmd_publish)
 

@@ -1,6 +1,6 @@
 # Daily market posts for Instagram
 
-Four themes, each posting **an image and a Reel** every day (Toronto time):
+Four themes, each posting **a Reel and a Story** every day (Toronto time):
 
 | Theme | Tracks | Posts from |
 |---|---|---|
@@ -88,7 +88,7 @@ Run it any time: **Actions > Weekly Instagram report > Run workflow**.
 ### Optional settings (repository variables)
 - `BRAND_HANDLE` (e.g. `@yourhandle`): shown on every image and on the Reel's end card
 - `STORIES`: `true` (default) shares each post's summary to your Story; `false` turns that off
-- `POST_FORMAT`: `both` (default: the image and the Reel), `reel` (video only; falls back to the image if it fails) or `image`
+- `POST_FORMAT`: `reel` (default: the Reel only; the image is posted only if the Reel fails), `both` (the image and the Reel) or `image`
 - `WATCHLIST_AI`, `WATCHLIST_USBANKS`, `WATCHLIST_CABANKS`, `WATCHLIST_CRYPTO`: replace a theme's list with Yahoo Finance symbols, e.g. `NVDA,AMD,MSFT` or `BTC-USD,ETH-USD`. A name can follow a colon (`NVDA:NVIDIA`). With 5 or fewer, all are shown every day. (`WATCHLIST` still works for AI.)
 - `HASHTAGS_AI`, `HASHTAGS_USBANKS`, `HASHTAGS_CABANKS`, `HASHTAGS_CRYPTO`: a theme's fixed hashtags; asset hashtags are added automatically
 - `MAX_STOCKS`: how many assets per post, 1 to 5 (default 5)
@@ -123,6 +123,6 @@ To check a token on your Mac, put it in `.env` (copy `.env.example`), then run `
 
 - Yahoo Finance data through `yfinance` is free but unofficial. If it changes, the run fails, and GitHub emails you about the failed workflow.
 - GitHub's scheduled runs can start late at busy times; each theme has a 3-hour window, so a late run still posts.
-- The Instagram API allows up to 100 posts per 24 hours; this uses 12 (4 themes × image + Reel + Story).
+- The Instagram API allows up to 100 posts per 24 hours; this uses 8 (4 themes × Reel + Story).
 - The `post-images` branch keeps only the last 14 days of media and is rewritten each day, so the repo stays small.
 - Reels made through the API can't use Instagram's music library; the video has its own soft sound cues.

@@ -93,7 +93,7 @@ jobs:
           THEMES: ${{ steps.due.outputs.themes }}
           MODE: ${{ steps.mode.outputs.mode }}
           PERIOD: ${{ inputs.period || 'auto' }}
-          POST_FORMAT: ${{ vars.POST_FORMAT || 'both' }}
+          POST_FORMAT: ${{ vars.POST_FORMAT || 'reel' }}
           STORIES: ${{ vars.STORIES || 'true' }}
           GH_TOKEN: ${{ github.token }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
@@ -153,7 +153,7 @@ jobs:
                 failed="$failed $t"
               fi
             else
-              # POST_FORMAT: both (default: image + Reel), reel (falls back to the image) or image.
+              # POST_FORMAT: reel (default; posts the image only if the Reel fails), both (image + Reel) or image.
               if [ "$POST_FORMAT" = "both" ] && [ -n "$video_url" ]; then
                 args=(--both --video-url "$video_url" --image-url "$raw_url")
               elif [ "$POST_FORMAT" = "reel" ] && [ -n "$video_url" ]; then

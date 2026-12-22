@@ -2,8 +2,8 @@
 
   python scripts/due.py --existing posts.txt [--theme all|ai|...] [--manual] [--force]
 
-Scheduled (hourly) runs: a theme is due from its posting hour for 3 hours,
-once per day. Manual runs: the chosen theme(s), unless already posted today
+Scheduled runs: a theme is due during its window (by default its posting
+hour plus 3 hours; the morning brief 8:45-9:25 am on weekdays), once per day. Manual runs: the chosen theme(s), unless already posted today
 (use --force to post again).
 """
 import argparse
@@ -14,8 +14,6 @@ from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from marketpost.themes import THEMES  # noqa: E402
-
-WINDOW_HOURS = 3
 
 p = argparse.ArgumentParser()
 p.add_argument("--existing", help="file listing post files already on the post-images branch")
@@ -36,6 +34,11 @@ for key, theme in THEMES.items():
     if args.manual:
         if args.theme in ("all", key) and (args.force or not done):
             due.append(key)
-    elif theme.hour <= now.hour < theme.hour + WINDOW_HOURS and not done:
-        due.append(key)
+    else:
+        start, end = theme.window_minutes
+        minute = now.hour * 60 + now.minute
+        if theme.weekdays_only and now.weekday() >= 5:
+            continue
+        if start <= minute < end and not done:
+            due.append(key)
 print(" ".join(due))

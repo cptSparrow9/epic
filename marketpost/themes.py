@@ -40,6 +40,12 @@ class Theme:
     topic_words: dict = field(default_factory=dict)
     scale: float = 1.0          # typical move size: crypto moves more, banks less
     crypto: bool = False        # trades 24/7: always a 24-hour post, no weekend recaps
+    window: tuple = ()          # (start, end) in minutes after midnight; default: hour .. hour+3
+    weekdays_only: bool = False
+
+    @property
+    def window_minutes(self) -> tuple:
+        return self.window or (self.hour * 60, (self.hour + 3) * 60)
 
 
 AI = Theme(
@@ -148,7 +154,33 @@ CRYPTO = Theme(
     crypto=True,
 )
 
-THEMES = {t.key: t for t in (AI, US_BANKS, CA_BANKS, CRYPTO)}
+MORNING = Theme(
+    key="morning", label="Morning Brief", plural="stocks", adj="pre-market", hour=8, currency="$",
+    hashtags="#premarket #stockmarket #futures",
+    # Pre-market movers come from the AI stocks, US banks and the Canadian banks' New York listings.
+    assets=AI.assets + US_BANKS.assets + (
+        Asset("RY", "RBC", "#rbc", ("RBC", "Royal Bank")),
+        Asset("TD", "TD Bank", "#tdbank", ("TD", "TD Bank", "Toronto-Dominion")),
+        Asset("BNS", "Scotiabank", "#scotiabank", ("Scotiabank", "Bank of Nova Scotia")),
+        Asset("BMO", "BMO", "#bmo", ("BMO", "Bank of Montreal")),
+        Asset("CM", "CIBC", "#cibc", ("CIBC",)),
+    ),
+    feeds=(
+        ("CNBC", "https://www.cnbc.com/id/100003114/device/rss/rss.html"),
+        ("CNBC", "https://www.cnbc.com/id/20910258/device/rss/rss.html"),
+        ("The Wall Street Journal", "https://feeds.content.dowjones.io/public/rss/RSSMarketsMain"),
+        ("The Globe and Mail", "https://www.theglobeandmail.com/arc/outboundfeeds/rss/category/business/"),
+    ),
+    topic_words={
+        "futures": 4, "premarket": 4, "pre-market": 4, "s&p": 3, "s&p 500": 4, "nasdaq": 3, "dow": 3,
+        "stock market": 4, "wall street": 3, "fed": 2, "inflation": 3, "jobs report": 4, "cpi": 3,
+        "treasury": 2, "yields": 2, "oil": 1, "tsx": 2, "earnings": 2, "ai": 2, "bitcoin": 2,
+    },
+    window=(8 * 60 + 45, 9 * 60 + 25),  # 8:45-9:25 am, so it is out before the 9:30 open
+    weekdays_only=True,
+)
+
+THEMES = {t.key: t for t in (MORNING, AI, US_BANKS, CA_BANKS, CRYPTO)}
 
 
 def assets(theme: Theme) -> list[Asset]:

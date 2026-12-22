@@ -4,15 +4,15 @@ on:
   schedule:
     # Every 15 minutes (GitHub often skips scheduled runs, so check often; runs with
     # nothing due finish in seconds). Each theme posts once a day, from its hour
-    # (Toronto time): AI stocks 17:00, US banks 18:00, Canadian banks 19:00,
-    # crypto 20:00 (see themes.py). A theme's window is 3 hours.
+    # (Toronto time): morning brief 8:45-9:25 on weekdays, AI stocks 17:00, US banks
+    # 18:00, Canadian banks 19:00, crypto 20:00 (see themes.py); evening windows are 3 hours.
     - cron: "7,22,37,52 * * * *"
   workflow_dispatch:
     inputs:
       theme:
         description: "Which theme to post"
         type: choice
-        options: [all, ai, usbanks, cabanks, crypto]
+        options: [all, morning, ai, usbanks, cabanks, crypto]
         default: all
       mode:
         description: "draft = send to me for review, publish = post to Instagram, default = use the DRAFT_MODE variable"
@@ -122,6 +122,7 @@ jobs:
               cat "$out.log"; echo "::error::$t: build failed"; failed="$failed $t"; echo "::endgroup::"; continue
             fi
             cat "$out.log"
+            if [ ! -f "$out/meta.json" ]; then echo "$t: nothing to post (see above)"; echo "::endgroup::"; continue; fi
             stamp=$(python -c "import json;print(json.load(open('$out/meta.json'))['stamp'])")
 
             # Upload; sets raw_url, view_url, video_url, video_view_url.

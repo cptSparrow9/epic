@@ -1,6 +1,8 @@
 # Daily market posts for Instagram
 
-Four themes, each posting **a Reel and a Story** every day (Toronto time):
+**Morning brief** (weekdays, 8:45–9:25 am, so it is out before the 9:30 open): a Reel and a Story with S&P 500 and Nasdaq futures, Bitcoin and Ethereum (24 h), the 5 biggest **pre-market** movers among the AI stocks, US banks and the Canadian banks' New York listings, and the top 3 stories of the morning. It skips market holidays (no pre-market trading).
+
+Then four evening themes, each posting **a Reel and a Story** every day (Toronto time):
 
 | Theme | Tracks | Posts from |
 |---|---|---|
@@ -33,6 +35,7 @@ python3 -m venv .venv
 .venv/bin/python -m marketpost build --theme ai              # writes out/post.jpg, reel.mp4, caption.txt
 .venv/bin/python -m marketpost build --theme crypto --no-reel # usbanks, cabanks, crypto; skip the video
 .venv/bin/python -m marketpost build --theme ai --period week # or day / month
+.venv/bin/python -m marketpost build --theme morning --as-of 2026-12-21T09:00  # replay a past morning
 ```
 
 ## One-time setup: automatic posting
@@ -103,7 +106,8 @@ To check a token on your Mac, put it in `.env` (copy `.env.example`), then run `
 
 | Path | What it does |
 |---|---|
-| `marketpost/themes.py` | The four themes: assets, labels, hashtags, feeds, posting hours |
+| `marketpost/themes.py` | The themes: assets, labels, hashtags, feeds, posting hours |
+| `marketpost/morning.py` | The morning brief: futures, pre-market movers, top stories, Reel and Story |
 | `marketpost/market.py` | Prices (daily closes; 24-hour for crypto) and picking the biggest moves |
 | `marketpost/news.py` | RSS headlines per theme, scoring and the advice filter |
 | `marketpost/image.py` | The 1080×1080 image |
@@ -123,6 +127,7 @@ To check a token on your Mac, put it in `.env` (copy `.env.example`), then run `
 
 - Yahoo Finance data through `yfinance` is free but unofficial. If it changes, the run fails, and GitHub emails you about the failed workflow.
 - GitHub's scheduled runs can start late at busy times; each theme has a 3-hour window, so a late run still posts.
-- The Instagram API allows up to 100 posts per 24 hours; this uses 8 (4 themes × Reel + Story).
+- The Instagram API allows up to 100 posts per 24 hours; this uses 10 (morning brief + 4 themes, each a Reel + Story).
+- Pre-market quotes are thinner and can lag; the morning brief says so and shows the time of the data. Futures use the 4 pm ET price as the previous close, because Yahoo's daily futures bars are unreliable.
 - The `post-images` branch keeps only the last 14 days of media and is rewritten each day, so the repo stays small.
 - Reels made through the API can't use Instagram's music library; the video has its own soft sound cues.

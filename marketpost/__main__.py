@@ -1,6 +1,6 @@
 """Command line.
 
-  python -m marketpost build --theme ai|usbanks|cabanks|crypto [--out out]
+  python -m marketpost build --theme morning|ai|usbanks|cabanks|crypto [--out out]
                             [--period auto|day|week|month] [--respect-schedule] [--no-reel]
       Fetch prices and news for a theme; write post.jpg, reel.mp4, caption.txt, meta.json.
 
@@ -58,6 +58,17 @@ def cmd_build(args) -> int:
     today = now.date()
     theme = themes.THEMES[args.theme]
     assets = themes.assets(theme)
+
+    if theme.key == "morning":
+        from . import morning
+
+        when = datetime.fromisoformat(args.as_of).replace(tzinfo=morning.ET) if args.as_of else None
+        try:
+            meta = morning.build(Path(args.out), when, no_reel=args.no_reel)
+        except morning.NoPremarket as exc:
+            return _skip(str(exc))
+        _github_output(skip="false", stamp=meta["stamp"])
+        return 0
 
     if args.respect_schedule and not (theme.hour <= now.hour):
         return _skip(f"{theme.key} posts from {theme.hour}:00 Toronto time (now {now:%H:%M})")
@@ -213,6 +224,7 @@ def main(argv=None) -> int:
     b = sub.add_parser("build", help="make the image and caption")
     b.add_argument("--out", default="out")
     b.add_argument("--theme", choices=list(themes.THEMES), default="ai")
+    b.add_argument("--as-of", help="morning brief only: replay a past morning, e.g. 2026-12-21T09:00 (New York time)")
     b.add_argument("--no-reel", action="store_true", help="skip rendering the video")
     b.add_argument("--period", choices=["auto", "day", "week", "month"], default="auto",
                    help="auto: weekdays daily, Saturday weekly, Sunday monthly, holidays weekly")

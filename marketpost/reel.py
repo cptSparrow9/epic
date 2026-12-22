@@ -298,7 +298,8 @@ class Scene:
 
 # ---------- sound ----------
 
-def _sound(path: Path, n_rows: int, has_headline: bool) -> None:
+def _sound(path: Path, n_rows: int, has_headline: bool, row_start: float = ROW_START,
+           row_gap: float = ROW_GAP_T, headline_t: float = HEADLINE_T, outro_t: float = OUTRO_T) -> None:
     """Soft plucks on each step, rising through a pentatonic scale."""
     sr = 44100
     n = int(sr * DURATION)
@@ -327,12 +328,12 @@ def _sound(path: Path, n_rows: int, has_headline: bool) -> None:
     pluck(0.5, notes[0])
     pluck(1.8, notes[2], 0.26)
     for i in range(n_rows):
-        pluck(ROW_START + ROW_GAP_T * i, notes[min(i + 1, len(notes) - 1)], 0.18)
+        pluck(row_start + row_gap * i, notes[min(i + 1, len(notes) - 1)], 0.18)
     if has_headline:
-        pluck(HEADLINE_T, notes[4], 0.16)
-    whoosh(OUTRO_T, 0.6, 0.06)
+        pluck(headline_t, notes[4], 0.16)
+    whoosh(outro_t, 0.6, 0.06)
     for k, f in enumerate([notes[3], notes[5], notes[7]]):  # little arpeggio on the end card
-        pluck(OUTRO_T + 0.3 + 0.12 * k, f, 0.18, 5.0)
+        pluck(outro_t + 0.3 + 0.12 * k, f, 0.18, 5.0)
 
     out = np.clip(out, -0.95, 0.95)
     pcm = (out * 32767).astype(np.int16)
@@ -349,10 +350,15 @@ def _sound(path: Path, n_rows: int, has_headline: bool) -> None:
 def render(quotes: list[Quote], headline: Headline | None, day: date, out: Path,
            period: Period = DAY, theme: Theme = AI) -> Path:
     scene = Scene(quotes, headline, day, period, theme)
+    return encode(scene.frame, out, lambda wav: _sound(wav, len(quotes), headline is not None))
+
+
+def encode(frame_fn, out: Path, make_sound, duration: float = DURATION) -> Path:
+    """Render frame_fn(t) for every frame, add the sound make_sound(wav_path) writes, encode MP4."""
     out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
         wav = Path(tmp) / "sound.wav"
-        _sound(wav, len(quotes), headline is not None)
+        make_sound(wav)
         cmd = [
             imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-loglevel", "error",
             "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
@@ -363,9 +369,8 @@ def render(quotes: list[Quote], headline: Headline | None, day: date, out: Path,
             "-shortest", "-movflags", "+faststart", str(out),
         ]
         proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
-        frames = int(DURATION * FPS)
-        for i in range(frames):
-            proc.stdin.write(scene.frame(i / FPS).tobytes())
+        for i in range(int(duration * FPS)):
+            proc.stdin.write(frame_fn(i / FPS).tobytes())
         proc.stdin.close()
         if proc.wait() != 0:
             raise RuntimeError("ffmpeg failed to encode the reel")

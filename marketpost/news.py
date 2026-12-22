@@ -102,3 +102,25 @@ def top_headline(companies: list[str], theme: Theme = AI) -> Headline | None:
         return None
     items.sort(key=lambda h: (h.score, h.published), reverse=True)
     return items[0]
+
+
+def top_headlines(companies: list[str], theme: Theme = AI, n: int = 3,
+                  max_age_hours: float = 16) -> list[Headline]:
+    """The n best distinct headlines (for the morning brief: overnight and early news)."""
+    found = fetch_headlines(theme.feeds, max_age_hours=max_age_hours)
+    items = []
+    for h in found:
+        h.score = _score(h.title, companies, theme)
+        if h.score > 0 and 20 <= len(h.title) <= 140:
+            items.append(h)
+    items.sort(key=lambda h: (h.score, h.published), reverse=True)
+    picked, seen_words = [], []
+    for h in items:
+        words = set(re.findall(r"[a-z]{4,}", h.title.lower()))
+        if any(len(words & w) >= 3 for w in seen_words):
+            continue  # same story from another outlet
+        picked.append(h)
+        seen_words.append(words)
+        if len(picked) == n:
+            break
+    return picked

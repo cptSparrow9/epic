@@ -2,8 +2,9 @@ name: Daily market posts
 
 on:
   schedule:
-    # Every 15 minutes (GitHub often skips scheduled runs, so check often; runs with
-    # nothing due finish in seconds). Each theme posts once a day, from its hour
+    # Every 15 minutes. GitHub often drops scheduled runs (some days only 3 of 96 ran),
+    # so an external timer (cron-job.org) also starts this workflow with scheduled=true;
+    # see the README. Runs with nothing due finish in seconds. Each theme posts once a day, from its hour
     # (Toronto time): morning brief 8:45-9:25 on weekdays, AI stocks 17:00, banks (US and
     # Canada) 18:00, crypto 20:00 (see themes.py); evening windows are 3 hours.
     - cron: "7,22,37,52 * * * *"
@@ -26,6 +27,10 @@ on:
         default: auto
       force:
         description: "Post even if that theme already posted today"
+        type: boolean
+        default: false
+      scheduled:
+        description: "Timer run (used by the external timer): follow the posting windows instead of posting now"
         type: boolean
         default: false
 
@@ -55,12 +60,14 @@ jobs:
           EVENT: ${{ github.event_name }}
           THEME: ${{ inputs.theme || 'all' }}
           FORCE: ${{ inputs.force }}
+          SCHEDULED: ${{ inputs.scheduled }}
         run: |
           if git fetch -q --depth=1 origin post-images 2>/dev/null; then
             git ls-tree --name-only FETCH_HEAD posts/ > "$RUNNER_TEMP/existing.txt" || true
           fi
           args="--existing $RUNNER_TEMP/existing.txt"
-          if [ "$EVENT" = "workflow_dispatch" ]; then
+          # A manual run posts now; a GitHub schedule or external-timer run follows the windows.
+          if [ "$EVENT" = "workflow_dispatch" ] && [ "$SCHEDULED" != "true" ]; then
             args="$args --manual --theme $THEME"
             if [ "$FORCE" = "true" ]; then args="$args --force"; fi
           fi

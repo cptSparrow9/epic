@@ -80,6 +80,17 @@ Go to **Settings > Secrets and variables > Actions > Variables > New repository 
 
 From then on, it posts by itself: the morning brief on weekdays before the open, then AI stocks from about 5 pm, banks 6 pm and crypto 8 pm (Toronto time). To go back to review-first drafts, set `DRAFT_MODE` to `true`.
 
+### Reliable timing: external timer (recommended)
+GitHub's own schedule is unreliable (some days it starts only a few of the planned runs), so a free timer at [cron-job.org](https://cron-job.org) starts the workflow every 15 minutes:
+1. GitHub: **Settings (your profile) > Developer settings > Personal access tokens > Fine-grained tokens > Generate new token**. Repository access: only `epic`. Permissions: Repository > **Actions: Read and write**. Copy the token.
+2. cron-job.org: create a free account, then **Create cronjob**:
+   - URL: `https://api.github.com/repos/cptSparrow9/epic/actions/workflows/daily-post.yml/dispatches`
+   - Schedule: every 15 minutes
+   - Advanced: method **POST**; headers `Authorization: Bearer <your token>`, `Accept: application/vnd.github+json`; body `{"ref":"main","inputs":{"scheduled":"true"}}`
+3. Save and use **Test run**: GitHub's Actions tab should show a new "Daily market posts" run within seconds.
+
+These runs follow the posting windows, exactly like the built-in schedule, and posts are never duplicated.
+
 ### Weekly report: add reach, views, saves and shares (optional)
 The report works with your current token (likes, comments, followers). For reach, views, saves and shares, add a permission:
 1. Meta app: **Use cases > Manage messaging & content on Instagram > Customize > API setup with Unified login > Configure your app**: edit your configuration's permissions and add **instagram_manage_insights** (or create a new configuration with it, expiration *Never*).

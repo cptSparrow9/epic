@@ -33,6 +33,7 @@ class Quote:
     as_of: date        # date of the latest bar
     since: date        # date of the starting bar
     ticker: str = ""
+    currency: str = ""   # "" = use the theme's currency
 
     @property
     def change(self) -> float:
@@ -71,7 +72,7 @@ def fetch_quotes(assets: list[Asset], bars: int = 1) -> list[Quote]:
             continue
         start = max(0, len(closes) - 1 - bars)  # newer listings use what they have
         quotes.append(Quote(a.symbol, a.name, float(closes.iloc[-1]), float(closes.iloc[start]),
-                            closes.index[-1].date(), closes.index[start].date(), a.ticker))
+                            closes.index[-1].date(), closes.index[start].date(), a.ticker, a.currency))
     if not quotes:
         raise RuntimeError("No price data for any asset in the list.")
     return quotes
@@ -92,7 +93,7 @@ def fetch_24h(assets: list[Asset]) -> list[Quote]:
         if earlier.empty:
             continue
         quotes.append(Quote(a.symbol, a.name, float(closes.iloc[-1]), float(earlier.iloc[-1]),
-                            last_ts.date(), earlier.index[-1].date(), a.ticker))
+                            last_ts.date(), earlier.index[-1].date(), a.ticker, a.currency))
     if not quotes:
         raise RuntimeError("No price data for any asset in the list.")
     return quotes

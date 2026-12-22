@@ -11,6 +11,7 @@ class Asset:
     name: str                   # display name
     tag: str = ""               # hashtag, e.g. "#rbc"
     search: tuple = ()          # names headlines use, e.g. ("RBC", "Royal Bank")
+    currency: str = ""          # "" = the theme's currency; "C$" for TSX listings
 
     @property
     def ticker(self) -> str:
@@ -30,7 +31,7 @@ class Asset:
 class Theme:
     key: str
     label: str                  # on the image, e.g. "AI STOCKS"
-    plural: str                 # in text, e.g. "AI stocks" ("as AI stocks rally")
+    plural: str                 # in text, e.g. "AI stocks" ("as AI stocks rally", "4 of 5 AI stocks rise")
     adj: str                    # e.g. "AI-stock" ("biggest AI-stock moves")
     hour: int                   # local (Toronto) hour to post, 24 h clock
     currency: str               # "$" or "C$"
@@ -50,7 +51,7 @@ class Theme:
 
 AI = Theme(
     key="ai", label="AI Stocks", plural="AI stocks", adj="AI-stock", hour=17, currency="$",
-    hashtags="#AIstocks #stockmarket #techstocks",
+    hashtags="#AIstocks #stockmarket",
     assets=(
         Asset("NVDA", "NVIDIA", "#nvidia"), Asset("MSFT", "Microsoft", "#microsoft"),
         Asset("GOOGL", "Alphabet", "#google", ("Alphabet", "Google")),
@@ -104,12 +105,12 @@ CA_BANKS = Theme(
     key="cabanks", label="Canadian Banks", plural="Canadian bank stocks", adj="Canadian-bank", hour=19,
     currency="C$", hashtags="#canadianbanks #TSX #baystreet",
     assets=(
-        Asset("RY.TO", "RBC", "#rbc", ("RBC", "Royal Bank")),
-        Asset("TD.TO", "TD Bank", "#tdbank", ("TD", "TD Bank", "Toronto-Dominion")),
-        Asset("BNS.TO", "Scotiabank", "#scotiabank", ("Scotiabank", "Bank of Nova Scotia")),
-        Asset("BMO.TO", "BMO", "#bmo", ("BMO", "Bank of Montreal")),
-        Asset("CM.TO", "CIBC", "#cibc", ("CIBC",)),
-        Asset("NA.TO", "National Bank", "#nationalbank", ("National Bank",)),
+        Asset("RY.TO", "RBC", "#rbc", ("RBC", "Royal Bank"), "C$"),
+        Asset("TD.TO", "TD Bank", "#tdbank", ("TD", "TD Bank", "Toronto-Dominion"), "C$"),
+        Asset("BNS.TO", "Scotiabank", "#scotiabank", ("Scotiabank", "Bank of Nova Scotia"), "C$"),
+        Asset("BMO.TO", "BMO", "#bmo", ("BMO", "Bank of Montreal"), "C$"),
+        Asset("CM.TO", "CIBC", "#cibc", ("CIBC",), "C$"),
+        Asset("NA.TO", "National Bank", "#nationalbank", ("National Bank",), "C$"),
     ),
     feeds=(
         ("The Globe and Mail", "https://www.theglobeandmail.com/arc/outboundfeeds/rss/category/business/"),
@@ -126,7 +127,7 @@ CA_BANKS = Theme(
 
 CRYPTO = Theme(
     key="crypto", label="Crypto", plural="cryptos", adj="crypto", hour=20, currency="$",
-    hashtags="#crypto #cryptocurrency #cryptonews",
+    hashtags="#crypto #cryptonews",
     assets=(
         Asset("BTC-USD", "Bitcoin", "#bitcoin", ("Bitcoin", "BTC")),
         Asset("ETH-USD", "Ethereum", "#ethereum", ("Ethereum", "Ether", "ETH")),
@@ -154,9 +155,18 @@ CRYPTO = Theme(
     crypto=True,
 )
 
+BANKS = Theme(
+    key="banks", label="Banks", plural="bank stocks", adj="bank", hour=18, currency="$",
+    hashtags="#bankstocks #stockmarket",
+    assets=US_BANKS.assets + CA_BANKS.assets,   # US banks in $, Canada's Big Six in C$
+    feeds=US_BANKS.feeds + CA_BANKS.feeds,
+    topic_words={**US_BANKS.topic_words, **CA_BANKS.topic_words},
+    scale=0.75,
+)
+
 MORNING = Theme(
     key="morning", label="Morning Brief", plural="stocks", adj="pre-market", hour=8, currency="$",
-    hashtags="#premarket #stockmarket #futures",
+    hashtags="#premarket #stockmarket",
     # Pre-market movers come from the AI stocks, US banks and the Canadian banks' New York listings.
     assets=AI.assets + US_BANKS.assets + (
         Asset("RY", "RBC", "#rbc", ("RBC", "Royal Bank")),
@@ -180,7 +190,8 @@ MORNING = Theme(
     weekdays_only=True,
 )
 
-THEMES = {t.key: t for t in (MORNING, AI, US_BANKS, CA_BANKS, CRYPTO)}
+# Scheduled themes. US_BANKS and CA_BANKS stay defined (BANKS combines them).
+THEMES = {t.key: t for t in (MORNING, AI, BANKS, CRYPTO)}
 
 
 def assets(theme: Theme) -> list[Asset]:

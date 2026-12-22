@@ -30,9 +30,9 @@ from .themes import CRYPTO, MORNING
 ET = ZoneInfo("America/New_York")
 PRE = Period("day", 0, "PRE-MARKET", "before the open", 1.0)
 
-# Timeline (seconds)
-TILES_T, ROWS_T, ROW_GAP, NEWS_T, OUTRO_T = 2.0, 3.0, 0.3, 5.4, 9.5
-THUMB_MS = 8500
+# Timeline (seconds): the hook is on screen from frame 1; 9 s in all.
+TILES_T, ROWS_T, ROW_GAP, NEWS_T, OUTRO_T = 0.3, 0.9, 0.25, 2.9, 6.6
+THUMB_MS = 5000
 
 
 @dataclass
@@ -78,7 +78,7 @@ def _session_prices(symbols: list[str], cutoff: datetime, intraday_close: bool =
 
 
 def fetch(now: datetime | None = None):
-    """Returns (tiles, movers, pool_size, as_of)."""
+    """Returns (tiles, movers, all pre-market quotes, as_of)."""
     now = (now or datetime.now(ET)).astimezone(ET)
     cutoff = min(now, now.replace(hour=9, minute=29, second=59))
 
@@ -105,7 +105,7 @@ def fetch(now: datetime | None = None):
             tiles.append(Tile(f"{q.name} (24h)", q.pct))
     except RuntimeError:
         pass
-    return tiles, movers, len(quotes), as_of
+    return tiles, movers, quotes, as_of
 
 
 def hook_text(tiles: list[Tile]) -> tuple[str, float]:
@@ -157,7 +157,7 @@ class MorningScene:
         return (self._outro(img, t) if t >= OUTRO_T else img).convert("RGB")
 
     def _header(self, d, t):
-        al = prog(t, 0, 0.4)
+        al = 1.0
         f = F("Bold", 24)
         label = "MORNING BRIEF · PRE-MARKET"
         lw = sum(d.textlength(ch, font=f) + 3 for ch in label) - 3
@@ -171,16 +171,16 @@ class MorningScene:
         d.text((W - PAD - d.textlength(txt, font=df), y0 + 14), txt, font=df, fill=a(TEXT_2, al))
 
     def _hook(self, d, t) -> int:
-        p = prog(t, 0.2, 0.5)
+        # On screen from the first frame; the big number "pops" and settles in 0.35 s.
         f1, size1 = _fit(d, self.subject, "Black", 92, CW)
-        d.text((PAD, 320 + 40 * (1 - p)), self.subject, font=f1, fill=a(TEXT, p))
+        d.text((PAD, 320), self.subject, font=f1, fill=a(TEXT, 1))
         y = 320 + size1 * 1.15
-        c = prog(t, 0.5, 1.2)
-        al = prog(t, 0.5, 0.3)
-        aw = _arrow(d, PAD + 6, y + 86, 72, self.lead_pct >= 0, a(self.color, al))
-        d.text((PAD + aw + 30, y - 6), f"{abs(self.lead_pct) * c:.2f}%", font=F("Black", 160), fill=a(self.color, al))
+        pop = 1 + 0.08 * (1 - prog(t, 0.0, 0.35))
+        aw = _arrow(d, PAD + 6, y + 86, 72, self.lead_pct >= 0, a(self.color, 1))
+        d.text((PAD + aw + 30, y - 6 - 80 * (pop - 1)), f"{abs(self.lead_pct):.2f}%",
+               font=F("Black", int(160 * pop)), fill=a(self.color, 1))
         y += 196
-        d.text((PAD, y), "S&P 500 futures, before the open", font=F("SemiBold", 40), fill=a(TEXT_2, prog(t, 1.5, 0.5)))
+        d.text((PAD, y), "S&P 500 futures, before the open", font=F("SemiBold", 40), fill=a(TEXT_2, 1))
         return int(y + 70)
 
     def _tiles(self, d, t, top) -> int:
@@ -303,10 +303,15 @@ def build_caption(tiles, movers, headlines, as_of: datetime) -> str:
         parts.append(f"{dot} {q.name} ${q.ticker}: {sign}{abs(q.pct):.2f}% to {fmt_price(q.close)}")
     if headlines:
         parts += ["", "📰 Top stories:"] + [f"• {h.title} ({h.source})" for h in headlines]
+    big = max(movers, key=lambda q: abs(q.pct)) if movers else None
+    if big and abs(big.pct) >= 3:
+        ask = f"{big.name} is {'up' if big.pct > 0 else 'down'} {abs(big.pct):.1f}% before the bell. What's behind it?"
+    else:
+        ask = "What are you watching at the open today?"
     parts += [
         "",
-        "💬 What are you watching today?",
-        "🔔 Follow for the closing wrap tonight: AI stocks, banks and crypto.",
+        f"💬 {ask}",
+        "🔔 Follow for the closing wraps tonight: AI stocks, banks and crypto.",
         "",
         "Pre-market prices from Yahoo Finance; pre-market trading is thin and quotes can lag. "
         "For information only, not investment advice.",

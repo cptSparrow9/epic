@@ -127,10 +127,9 @@ def _header(d, day: date, quotes: list[Quote], period: Period, theme: Theme) -> 
     d.text(s(SIZE - PAD - _tw(d, txt, df), y0 + 9), txt, font=df, fill=TEXT_2)
 
 
-def _hook(d, quotes: list[Quote], period: Period, theme: Theme) -> int:
-    subject, figure, mood_line = story.hook(quotes, period, theme)
-    lead = story.leader(quotes)
-    color = UP if lead.pct >= 0 else DOWN
+def _hook(d, h: story.Hook, universe: list[Quote]) -> int:
+    subject, figure, mood_line = h.subject, h.figure, h.mood
+    color = UP if h.pct >= 0 else DOWN
 
     y = 132
     f1, size1 = _fit(d, subject, "Black", 74, W)
@@ -139,11 +138,11 @@ def _hook(d, quotes: list[Quote], period: Period, theme: Theme) -> int:
 
     # Giant figure with arrow, in the move's colour.
     fbig = F("Black", 132)
-    aw = _arrow(d, PAD + 4, y + 70, 62, lead.pct >= 0, rgba(color, 255))
+    aw = _arrow(d, PAD + 4, y + 70, 62, h.pct >= 0, rgba(color, 255))
     d.text(s(PAD + aw + 26, y - 6), figure, font=fbig, fill=color)
 
-    # Tally chip to the right of the figure.
-    ups, downs = story.tally(quotes)
+    # Tally chip to the right of the figure (everything tracked, not just the 5 shown).
+    ups, downs = story.tally(universe)
     cf = F("Bold", 22)
     chip_y = y + 34
     parts = [(f"{ups} up", UP, True), (f"{downs} down", DOWN, False)]
@@ -189,7 +188,7 @@ def _scoreboard(d, quotes: list[Quote], top: int, theme: Theme) -> int:
         cy = y + row_h / 2
         d.text(s(x0 + 26, cy - 31), q.ticker or q.symbol, font=tf, fill=TEXT)
         d.text(s(x0 + 26, cy + 5), q.name, font=nf, fill=TEXT_3)
-        price = fmt_price(q.close, theme.currency)
+        price = fmt_price(q.close, q.currency or theme.currency)
         d.text(s(x0 + 372 - _tw(d, price, pf), cy - 16), price, font=pf, fill=TEXT)
 
         d.line(s(mid, y + 16, mid, y + row_h - 16), fill=(255, 255, 255, 60), width=s(1.5))
@@ -233,17 +232,18 @@ def _footer(d) -> None:
         d.text(s(SIZE - PAD - _tw(d, config.BRAND_HANDLE, hf), y - 1), config.BRAND_HANDLE, font=hf, fill=TEXT)
 
 
-def render(quotes: list[Quote], tracked: int, headline: Headline | None, day: date, out: Path,
+def render(quotes: list[Quote], universe: list[Quote], headline: Headline | None, day: date, out: Path,
            period: Period = DAY, theme: Theme = AI) -> Path:
-    lead = story.leader(quotes)
+    """quotes: the (up to 5) shown; universe: everything tracked."""
+    h = story.hook(quotes, period, theme, universe)
     img = _background()
-    img = _glow(img, (860, 250), 330, UP if lead.pct >= 0 else DOWN, 70)
+    img = _glow(img, (860, 250), 330, UP if h.pct >= 0 else DOWN, 70)
     img = _glow(img, (120, 980), 300, VIOLET, 55)
 
     layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
     _header(d, day, quotes, period, theme)
-    y = _hook(d, quotes, period, theme)
+    y = _hook(d, h, universe)
     y = _scoreboard(d, quotes, y, theme)
     if headline:
         _news(d, headline, y)

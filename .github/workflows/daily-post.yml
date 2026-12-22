@@ -4,15 +4,15 @@ on:
   schedule:
     # Every 15 minutes (GitHub often skips scheduled runs, so check often; runs with
     # nothing due finish in seconds). Each theme posts once a day, from its hour
-    # (Toronto time): morning brief 8:45-9:25 on weekdays, AI stocks 17:00, US banks
-    # 18:00, Canadian banks 19:00, crypto 20:00 (see themes.py); evening windows are 3 hours.
+    # (Toronto time): morning brief 8:45-9:25 on weekdays, AI stocks 17:00, banks (US and
+    # Canada) 18:00, crypto 20:00 (see themes.py); evening windows are 3 hours.
     - cron: "7,22,37,52 * * * *"
   workflow_dispatch:
     inputs:
       theme:
         description: "Which theme to post"
         type: choice
-        options: [all, morning, ai, usbanks, cabanks, crypto]
+        options: [all, morning, ai, banks, crypto]
         default: all
       mode:
         description: "draft = send to me for review, publish = post to Instagram, default = use the DRAFT_MODE variable"
@@ -104,13 +104,11 @@ jobs:
           MAX_STOCKS: ${{ vars.MAX_STOCKS }}
           WATCHLIST: ${{ vars.WATCHLIST }}
           WATCHLIST_AI: ${{ vars.WATCHLIST_AI }}
-          WATCHLIST_USBANKS: ${{ vars.WATCHLIST_USBANKS }}
-          WATCHLIST_CABANKS: ${{ vars.WATCHLIST_CABANKS }}
+          WATCHLIST_BANKS: ${{ vars.WATCHLIST_BANKS }}
           WATCHLIST_CRYPTO: ${{ vars.WATCHLIST_CRYPTO }}
           HASHTAGS: ${{ vars.HASHTAGS }}
           HASHTAGS_AI: ${{ vars.HASHTAGS_AI }}
-          HASHTAGS_USBANKS: ${{ vars.HASHTAGS_USBANKS }}
-          HASHTAGS_CABANKS: ${{ vars.HASHTAGS_CABANKS }}
+          HASHTAGS_BANKS: ${{ vars.HASHTAGS_BANKS }}
           HASHTAGS_CRYPTO: ${{ vars.HASHTAGS_CRYPTO }}
         run: |
           failed=""
@@ -124,6 +122,12 @@ jobs:
             cat "$out.log"
             if [ ! -f "$out/meta.json" ]; then echo "$t: nothing to post (see above)"; echo "::endgroup::"; continue; fi
             stamp=$(python -c "import json;print(json.load(open('$out/meta.json'))['stamp'])")
+            skip=$(python -c "import json;print(json.load(open('$out/meta.json')).get('skip',''))")
+            if [ -n "$skip" ]; then
+              echo "$t: skipped for today ($skip)"
+              scripts/mark_done.sh "$stamp" "skipped: $skip" || true
+              echo "::endgroup::"; continue
+            fi
 
             # Upload; sets raw_url, view_url, video_url, video_view_url.
             raw_url=""; view_url=""; video_url=""; video_view_url=""; story_url=""

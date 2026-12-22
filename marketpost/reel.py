@@ -1,10 +1,10 @@
-"""Render the daily post as a short vertical video (Reel): 1080x1920, 30 fps, about 13 s.
+"""Render the daily post as a short vertical video (Reel): 1080x1920, 30 fps, 9 s.
 
 Storyboard
-  0.0-2.3 s  hook: label, "<Company> <verb>", the % counts up, mood line, tally
-  2.4-5.0 s  scoreboard: rows slide in one by one, bars grow, % labels count up
-  5.2 s      headline fades in; everything holds so people can read it
-  9.0-13 s   end card: follow prompt
+  0.0 s      hook already on screen: label, "<Company> <verb>", the big %, mood line, tally
+  0.5-2.6 s  scoreboard: rows slide in one by one, bars grow, % labels count up
+  2.9 s      headline fades in; everything holds so people can read it
+  6.6-9 s    end card: follow prompt
 Soft synthesized plucks mark each step (no third-party music).
 """
 from __future__ import annotations
@@ -29,14 +29,16 @@ from .news import Headline
 
 W, H = 1080, 1920
 FPS = 30
-DURATION = 13.0
+DURATION = 9.0
 PAD = 90
 CW = W - 2 * PAD            # content width (keeps clear of the Reels side buttons)
-THUMB_MS = 8000             # frame used as the cover: full scoreboard + headline
+THUMB_MS = 5000             # frame used as the cover: full scoreboard + headline
 
-ROW_START, ROW_GAP_T, ROW_ANIM = 2.4, 0.35, 0.8
-HEADLINE_T = 5.2
-OUTRO_T = 9.0
+# The hook is fully visible on the very first frame (people decide in under a second);
+# the rows animate in right after. Short (9 s) so more people watch to the end and replay.
+ROW_START, ROW_GAP_T, ROW_ANIM = 0.5, 0.25, 0.6
+HEADLINE_T = 2.9
+OUTRO_T = 6.6
 
 
 def F(weight: str, size: int) -> ImageFont.FreeTypeFont:
@@ -108,17 +110,19 @@ def _spaced(d, xy, text, f, fill, spacing) -> float:
 
 class Scene:
     def __init__(self, quotes: list[Quote], headline: Headline | None, day: date, period: Period,
-                 theme: Theme = AI):
+                 theme: Theme = AI, universe: list[Quote] | None = None):
         self.theme = theme
         self.q = quotes
+        self.universe = universe or quotes
         self.headline = headline
         self.day = day
         self.period = period
         self.lead = story.leader(quotes)
-        self.color = UP if self.lead.pct >= 0 else DOWN
+        self.h = story.hook(quotes, period, theme, self.universe)
+        self.color = UP if self.h.pct >= 0 else DOWN
         self.bg = _background(self.color)
-        self.subject, self.figure, self.mood = story.hook(quotes, period, theme)
-        self.ups, self.downs = story.tally(quotes)
+        self.subject, self.figure, self.mood = self.h.subject, self.h.figure, self.h.mood
+        self.ups, self.downs = story.tally(self.universe)
 
         # Bar geometry, shared by all frames.
         self.row_h = {5: 96, 4: 110}.get(len(quotes), 124)
@@ -149,7 +153,7 @@ class Scene:
         return img.convert("RGB")
 
     def _header(self, d, t):
-        al = prog(t, 0.0, 0.4)
+        al = 1.0  # on screen from the first frame
         f = F("Bold", 24)
         label = f"{self.theme.label} · {self.period.tag}".upper()
         lw = sum(d.textlength(ch, font=f) + 3 for ch in label) - 3
@@ -166,25 +170,26 @@ class Scene:
         d.text((W - PAD - d.textlength(txt, font=df), y0 + 14), txt, font=df, fill=a(TEXT_2, al))
 
     def _hook(self, d, t):
-        p = prog(t, 0.2, 0.5)
+        # Everything in the hook is on screen from the first frame; the big number
+        # gives a short "pop" (slightly larger, settling in the first 0.35 s).
+        p = 1.0
         f1, size1 = _fit(d, self.subject, "Black", 96, CW)
-        d.text((PAD, 330 + 40 * (1 - p)), self.subject, font=f1, fill=a(TEXT, p))
+        d.text((PAD, 330), self.subject, font=f1, fill=a(TEXT, p))
 
-        # The figure counts up from zero.
-        c = prog(t, 0.5, 1.3)
-        value = float(self.figure.rstrip("%")) * c
         y = 330 + size1 * 1.15
-        al = prog(t, 0.5, 0.3)
-        aw = _arrow(d, PAD + 6, y + 104, 86, self.lead.pct >= 0, a(self.color, al))
-        d.text((PAD + aw + 34, y - 8), f"{value:.1f}%", font=F("Black", 196), fill=a(self.color, al))
+        al = 1.0
+        pop = 1 + 0.08 * (1 - prog(t, 0.0, 0.35))
+        aw = _arrow(d, PAD + 6, y + 104, 86, self.h.pct >= 0, a(self.color, al))
+        d.text((PAD + aw + 34, y - 8 - 10 * (pop - 1) * 10), self.figure, font=F("Black", int(196 * pop)),
+               fill=a(self.color, al))
 
-        pm = prog(t, 1.6, 0.5)
+        pm = 1.0
         mf, _ = _fit(d, self.mood, "SemiBold", 46, CW)
         my = y + 236
         d.text((PAD, my), self.mood, font=mf, fill=a(TEXT_2, pm))
 
         # Tally chip under the mood line.
-        pc = prog(t, 1.8, 0.4)
+        pc = 1.0
         cf = F("Bold", 28)
         cy = my + 78
         parts = [(f"{self.ups} up", UP, True), (f"{self.downs} down", DOWN, False)]
@@ -218,7 +223,7 @@ class Scene:
                                 width=3 if is_lead else 2)
             cy = y + self.row_h / 2
             d.text((x0 + 24 + dx, cy - 36), q.ticker or q.symbol, font=tf, fill=a(TEXT, ps))
-            price = fmt_price(q.close, self.theme.currency)
+            price = fmt_price(q.close, q.currency or self.theme.currency)
             price_left = x0 + 330 - d.textlength(price, font=pf)
             # Long names ("JPMorgan Chase") shrink so they never touch the price.
             room = price_left - (x0 + 24) - 14
@@ -324,9 +329,7 @@ def _sound(path: Path, n_rows: int, has_headline: bool, row_start: float = ROW_S
         end = min(n, i0 + length)
         out[i0:end] += vol * (noise * env)[: end - i0]
 
-    whoosh(0.15)
-    pluck(0.5, notes[0])
-    pluck(1.8, notes[2], 0.26)
+    pluck(0.02, notes[2], 0.26)   # the hook is on screen from frame 1
     for i in range(n_rows):
         pluck(row_start + row_gap * i, notes[min(i + 1, len(notes) - 1)], 0.18)
     if has_headline:
@@ -348,8 +351,8 @@ def _sound(path: Path, n_rows: int, has_headline: bool, row_start: float = ROW_S
 # ---------- encode ----------
 
 def render(quotes: list[Quote], headline: Headline | None, day: date, out: Path,
-           period: Period = DAY, theme: Theme = AI) -> Path:
-    scene = Scene(quotes, headline, day, period, theme)
+           period: Period = DAY, theme: Theme = AI, universe: list[Quote] | None = None) -> Path:
+    scene = Scene(quotes, headline, day, period, theme, universe)
     return encode(scene.frame, out, lambda wav: _sound(wav, len(quotes), headline is not None))
 
 
@@ -385,9 +388,10 @@ def cover_frame(quotes: list[Quote], headline: Headline | None, day: date, out: 
 
 
 def story_image(quotes: list[Quote], headline: Headline | None, day: date, out: Path,
-                period: Period = DAY, theme: Theme = AI) -> Path:
+                period: Period = DAY, theme: Theme = AI, universe: list[Quote] | None = None) -> Path:
     """A 1080x1920 Story: the finished scoreboard plus a pointer to the profile."""
-    img = Scene(quotes, headline, day, period, theme).frame(THUMB_MS / 1000).convert("RGBA")
+    scene = Scene(quotes, headline, day, period, theme, universe)
+    img = scene.frame(THUMB_MS / 1000).convert("RGBA")
     layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
     handle = config.BRAND_HANDLE
@@ -396,7 +400,7 @@ def story_image(quotes: list[Quote], headline: Headline | None, day: date, out: 
     tw = d.textlength(text, font=f)
     w, h = tw + 96, 84
     x0, y0 = (W - w) / 2, 1660   # above the Story reply bar
-    color = UP if story.leader(quotes).pct >= 0 else DOWN
+    color = scene.color
     d.rounded_rectangle((x0, y0, x0 + w, y0 + h), radius=42, fill=(*color, 235))
     d.text((x0 + 48, y0 + 21), text, font=f, fill=(8, 10, 24, 255))
     out.parent.mkdir(parents=True, exist_ok=True)

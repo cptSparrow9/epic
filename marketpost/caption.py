@@ -16,7 +16,7 @@ def _emoji(q: Quote, period: Period, theme: Theme) -> str:
 
 
 def _line(q: Quote, period: Period, theme: Theme) -> str:
-    price = fmt_price(q.close, theme.currency)
+    price = fmt_price(q.close, q.currency or theme.currency)
     if abs(q.pct) < 0.005:
         return f"⚪ {q.name} ${q.ticker}: flat at {price}"
     sign = "+" if q.pct > 0 else "−"
@@ -24,10 +24,10 @@ def _line(q: Quote, period: Period, theme: Theme) -> str:
 
 
 def hashtags(quotes: list[Quote], theme: Theme = AI, assets: list[Asset] | None = None) -> str:
-    """The theme's fixed tags plus one per asset shown, without duplicates (Instagram allows 30)."""
+    """3-5 hashtags: the theme's 2 fixed tags plus the 3 biggest movers' tags."""
     by_symbol = {a.symbol: a for a in (assets or theme.assets)}
     tags = themes.hashtags(theme).split()
-    for q in quotes:
+    for q in sorted(quotes, key=lambda x: abs(x.pct), reverse=True)[:3]:
         a = by_symbol.get(q.symbol) or Asset(q.symbol, q.name)
         tags.append(a.hashtag)
     seen, out = set(), []
@@ -35,18 +35,21 @@ def hashtags(quotes: list[Quote], theme: Theme = AI, assets: list[Asset] | None 
         if tag.lower() not in seen:
             seen.add(tag.lower())
             out.append(tag)
-    return " ".join(out[:30])
+    return " ".join(out[:5])
 
 
-def build(quotes: list[Quote], tracked: int, headline: Headline | None, day: date,
+def build(quotes: list[Quote], universe: list[Quote], headline: Headline | None, day: date,
           period: Period = DAY, theme: Theme = AI, assets: list[Asset] | None = None) -> str:
-    subject, figure, mood_line = story.hook(quotes, period, theme)
-    lead = story.leader(quotes)
-    icon = "🚀" if story.big_move(lead.pct, period, theme, 4) and lead.pct > 0 else "📈" if lead.pct >= 0 else "📉"
-    sign = "+" if lead.pct >= 0 else "−"
+    """quotes: the (up to 5) shown; universe: everything tracked."""
+    h = story.hook(quotes, period, theme, universe)
+    tracked = len(universe)
+    if h.quiet:
+        icon = "📊"
+    else:
+        icon = "🚀" if h.pct > 0 and story.big_move(h.pct, period, theme, 4) else "📈" if h.pct >= 0 else "📉"
 
     # The first line is what people see in the feed, so it carries the hook.
-    parts = [f"{icon} {subject} {sign}{figure} {mood_line}", ""]
+    parts = [f"{icon} {h.caption_line()}", ""]
     when = story.date_range(quotes, period)
     if period.key != "day":
         parts += [f"📅 {period.tag.capitalize()}: markets are closed today, so here's the bigger picture.", ""]
@@ -65,8 +68,8 @@ def build(quotes: list[Quote], tracked: int, headline: Headline | None, day: dat
     source = "Prices from Yahoo Finance" if theme.crypto else "Closing prices from Yahoo Finance"
     parts += [
         "",
-        "💬 Which move surprised you most? Tell us in the comments.",
-        "🔔 Follow for daily AI-stock, bank and crypto wraps.",
+        f"💬 {story.question(quotes, period, theme, h)}",
+        "🔔 Follow for the morning brief and the closing wraps: AI stocks, banks and crypto.",
         "",
         f"{source}. For information only, not investment advice.",
         "",

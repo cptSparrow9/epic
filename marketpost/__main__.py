@@ -26,7 +26,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from . import caption, config, image, instagram, market, news, reel, themes
+from . import caption, config, image, instagram, market, news, reel, story, themes
 
 
 def _github_output(**values) -> None:
@@ -35,6 +35,15 @@ def _github_output(**values) -> None:
         with open(path, "a") as fh:
             for k, v in values.items():
                 fh.write(f"{k}={v}\n")
+
+
+def _quiet(out: Path, stamp: str, reason: str) -> int:
+    """Nothing worth posting today: write a meta.json the workflow records as done."""
+    print(f"Skipping for today: {reason}")
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "meta.json").write_text(json.dumps({"stamp": stamp, "skip": reason}))
+    _github_output(skip="true")
+    return 0
 
 
 def _skip(reason: str) -> int:
@@ -100,24 +109,28 @@ def cmd_build(args) -> int:
 
     shown = market.biggest_moves(quotes, config.MAX_STOCKS)
     print("Showing: " + ", ".join(q.ticker for q in shown))
+    stamp = f"{today.isoformat()}-{theme.key}-{now:%H%M}"
+    # Skip dead-quiet days (only on automatic runs: picking a period by hand always posts).
+    if args.period == "auto" and story.too_quiet(shown, period, theme):
+        return _quiet(Path(args.out), stamp, f"too quiet: biggest move {story.leader(shown).pct:+.2f}%")
 
     print("Fetching headlines…")
     top = news.top_headline(_companies(shown, assets), theme)
     print(f"  {top.source}: {top.title}" if top else "  no suitable headline found")
 
     out = Path(args.out)
-    image.render(shown, len(quotes), top, today, out / "post.jpg", period, theme)
-    reel.story_image(shown, top, today, out / "story.jpg", period, theme)
+    image.render(shown, quotes, top, today, out / "post.jpg", period, theme)
+    reel.story_image(shown, top, today, out / "story.jpg", period, theme, quotes)
     if not args.no_reel:
         print("Rendering the Reel video…")
-        reel.render(shown, top, today, out / "reel.mp4", period, theme)
-    text = caption.build(shown, len(quotes), top, today, period, theme, assets)
+        reel.render(shown, top, today, out / "reel.mp4", period, theme, quotes)
+    text = caption.build(shown, quotes, top, today, period, theme, assets)
     (out / "caption.txt").write_text(text)
     meta = {
         "theme": theme.key,
         "date": today.isoformat(),
         "period": period.key,
-        "stamp": f"{today.isoformat()}-{theme.key}-{now:%H%M}",
+        "stamp": stamp,
         "stocks": [{"symbol": q.symbol, "name": q.name, "close": q.close, "pct": round(q.pct, 3),
                     "as_of": q.as_of.isoformat()} for q in shown],
         "headline": {"title": top.title, "source": top.source, "link": top.link} if top else None,

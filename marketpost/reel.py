@@ -227,7 +227,7 @@ class Scene:
             price_left = x0 + 330 - d.textlength(price, font=pf)
             # Long names ("JPMorgan Chase") shrink so they never touch the price.
             room = price_left - (x0 + 24) - 14
-            name, size = q.name, 21
+            name, size = q.label, 21
             while size > 15 and d.textlength(name, font=F("Medium", size)) > room:
                 size -= 1
             nf_fit = F("Medium", size)

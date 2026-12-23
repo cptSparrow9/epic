@@ -17,10 +17,11 @@ def _emoji(q: Quote, period: Period, theme: Theme) -> str:
 
 def _line(q: Quote, period: Period, theme: Theme) -> str:
     price = fmt_price(q.close, q.currency or theme.currency)
+    sector = f" ({q.sector})" if q.sector else ""
     if abs(q.pct) < 0.005:
-        return f"⚪ {q.name} ${q.ticker}: flat at {price}"
+        return f"⚪ {q.name} ${q.ticker}{sector}: flat at {price}"
     sign = "+" if q.pct > 0 else "−"
-    return f"{_emoji(q, period, theme)} {q.name} ${q.ticker}: {sign}{abs(q.pct):.2f}% to {price}"
+    return f"{_emoji(q, period, theme)} {q.name} ${q.ticker}{sector}: {sign}{abs(q.pct):.2f}% to {price}"
 
 
 def hashtags(quotes: list[Quote], theme: Theme = AI, assets: list[Asset] | None = None) -> str:

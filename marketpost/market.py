@@ -34,6 +34,12 @@ class Quote:
     since: date        # date of the starting bar
     ticker: str = ""
     currency: str = ""   # "" = use the theme's currency
+    sector: str = ""     # e.g. "Memory" (AI stocks)
+
+    @property
+    def label(self) -> str:
+        """Name with sector, for display: "Micron · Memory"."""
+        return f"{self.name} · {self.sector}" if self.sector else self.name
 
     @property
     def change(self) -> float:
@@ -72,7 +78,7 @@ def fetch_quotes(assets: list[Asset], bars: int = 1) -> list[Quote]:
             continue
         start = max(0, len(closes) - 1 - bars)  # newer listings use what they have
         quotes.append(Quote(a.symbol, a.name, float(closes.iloc[-1]), float(closes.iloc[start]),
-                            closes.index[-1].date(), closes.index[start].date(), a.ticker, a.currency))
+                            closes.index[-1].date(), closes.index[start].date(), a.ticker, a.currency, a.sector))
     if not quotes:
         raise RuntimeError("No price data for any asset in the list.")
     return quotes
@@ -93,7 +99,7 @@ def fetch_24h(assets: list[Asset]) -> list[Quote]:
         if earlier.empty:
             continue
         quotes.append(Quote(a.symbol, a.name, float(closes.iloc[-1]), float(earlier.iloc[-1]),
-                            last_ts.date(), earlier.index[-1].date(), a.ticker, a.currency))
+                            last_ts.date(), earlier.index[-1].date(), a.ticker, a.currency, a.sector))
     if not quotes:
         raise RuntimeError("No price data for any asset in the list.")
     return quotes
@@ -103,3 +109,26 @@ def biggest_moves(quotes: list[Quote], n: int) -> list[Quote]:
     """The n largest moves (up or down), shown from best to worst."""
     top = sorted(quotes, key=lambda q: abs(q.pct), reverse=True)[:n]
     return sorted(top, key=lambda q: q.pct, reverse=True)
+
+
+def fetch_session(assets: list[Asset], now) -> list[Quote]:
+    """Today's close from 5-minute bars (last bar before 4 pm ET) vs the previous close.
+    Yahoo's daily bars can lag for hours after the close; the intraday bars don't.
+    Returns [] if nothing traded today (a market holiday)."""
+    from datetime import time as dtime
+    from zoneinfo import ZoneInfo
+
+    from .morning import _session_prices
+
+    et = now.astimezone(ZoneInfo("America/New_York"))
+    cutoff = min(et, et.replace(hour=15, minute=59, second=59))
+    prices = _session_prices([a.symbol for a in assets], cutoff)
+    quotes = []
+    for a in assets:
+        if a.symbol not in prices:
+            continue
+        last, prev, ts = prices[a.symbol]
+        if ts.time() < dtime(9, 30):
+            continue  # only pre-market trades so far: not a session close
+        quotes.append(Quote(a.symbol, a.name, last, prev, ts.date(), ts.date(), a.ticker, a.currency, a.sector))
+    return quotes

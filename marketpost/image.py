@@ -187,7 +187,12 @@ def _scoreboard(d, quotes: list[Quote], top: int, theme: Theme) -> int:
                             outline=rgba(color, 200) if is_lead else (255, 255, 255, 34), width=s(2 if is_lead else 1.2))
         cy = y + row_h / 2
         d.text(s(x0 + 26, cy - 31), q.ticker or q.symbol, font=tf, fill=TEXT)
-        d.text(s(x0 + 26, cy + 5), q.name, font=nf, fill=TEXT_3)
+        # Name (with sector for AI stocks), shrunk to fit before the price column.
+        name, size = q.label, 17
+        room = 372 - 26 - 120
+        while size > 12 and _tw(d, name, F("Medium", size)) > room:
+            size -= 1
+        d.text(s(x0 + 26, cy + 5), name, font=F("Medium", size), fill=TEXT_3)
         price = fmt_price(q.close, q.currency or theme.currency)
         d.text(s(x0 + 372 - _tw(d, price, pf), cy - 16), price, font=pf, fill=TEXT)
 

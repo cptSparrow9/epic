@@ -17,7 +17,6 @@ from __future__ import annotations
 import calendar
 import json
 import re
-import textwrap
 import time as _time
 from dataclasses import dataclass
 from datetime import datetime
@@ -37,7 +36,7 @@ from .themes import AI, BANKS, BREAKING, CRYPTO, Asset, Theme
 
 ET = ZoneInfo("America/New_York")
 MOVE = 5.0          # % move (x theme scale) that counts as big
-MAX_PER_DAY = 2
+MAX_PER_DAY = 3     # stock and macro stories together
 MIN_OUTLETS = 2
 NOW_PERIOD = Period("day", 0, "BREAKING", "today", 1.0)
 
@@ -166,7 +165,7 @@ def _moves(now: datetime) -> list[tuple]:
     for x, th in stock_assets:
         if x.symbol in prices:
             last, prev, ts = prices[x.symbol]
-            q = Quote(x.symbol, x.name, last, prev, ts.date(), ts.date(), x.ticker, x.currency)
+            q = Quote(x.symbol, x.name, last, prev, ts.date(), ts.date(), x.ticker, x.currency, x.sector)
             out.append((x, th, q, ts))
     try:
         for q in market.fetch_24h(list(CRYPTO.assets)):
@@ -183,9 +182,6 @@ def find(now: datetime | None = None, existing: str = "") -> Story | None:
     today = now.astimezone(config.TZ).strftime("%Y-%m-%d")
     done_today = [line for line in existing.splitlines()
                   if line.startswith(f"posts/{today}-breaking-") and line.endswith(".done")]
-    if len(done_today) >= MAX_PER_DAY:
-        print(f"Already {len(done_today)} breaking posts today.")
-        return None
     posted = {line.split("-breaking-")[1].split("-")[0] for line in done_today}
 
     candidates = []
@@ -210,6 +206,24 @@ def find(now: datetime | None = None, existing: str = "") -> Story | None:
 
 
 # ---------- the Reel ----------
+
+def _wrap(d, text: str, font, width: float, max_lines: int) -> list[str]:
+    """Wrap by measured width (not characters), so text never runs off the edge."""
+    words, lines, cur = text.split(), [], ""
+    for w in words:
+        trial = f"{cur} {w}".strip()
+        if d.textlength(trial, font=font) <= width:
+            cur = trial
+        else:
+            if cur:
+                lines.append(cur)
+            cur = w
+    if cur:
+        lines.append(cur)
+    if len(lines) > max_lines:
+        lines = lines[:max_lines]
+        lines[-1] = lines[-1].rstrip(" ,.;:") + "…"
+    return lines
 
 class BreakingScene:
     def __init__(self, st: Story):
@@ -254,7 +268,7 @@ class BreakingScene:
         _spaced(d, (PAD, y), "IN THE NEWS", F("Bold", 22), a(VIOLET, p1), 3)
         y += 42
         lead = st.lead
-        for line in textwrap.wrap(lead.title, width=30)[:4]:
+        for line in _wrap(d, lead.title, F("Bold", 50), CW, 4):
             d.text((PAD, y + 14 * (1 - p1)), line, font=F("Bold", 50), fill=a(TEXT, p1))
             y += 62
         d.text((PAD, y + 6), lead.source.upper(), font=F("SemiBold", 22), fill=a(TEXT_3, p1))
@@ -262,7 +276,7 @@ class BreakingScene:
         second = next((it for it in st.items[1:] if it.source != lead.source), None)
         if second:
             p2 = prog(t, 1.6, 0.45)
-            for line in textwrap.wrap(second.title, width=44)[:3]:
+            for line in _wrap(d, second.title, F("Bold", 34), CW, 3):
                 d.text((PAD, y), line, font=F("Bold", 34), fill=a(TEXT_2, p2))
                 y += 44
             d.text((PAD, y + 4), second.source.upper(), font=F("SemiBold", 20), fill=a(TEXT_3, p2))
@@ -325,19 +339,284 @@ def build_caption(st: Story) -> str:
 
 
 def build(out: Path, now: datetime | None = None, existing: str = "", no_reel: bool = False) -> dict | None:
+    """Post at most one breaking story per run: macro news first (Fed, Bank of Canada,
+    tariffs), then a big stock move during market hours."""
     now = (now or datetime.now(ET)).astimezone(ET)
+    today = now.astimezone(config.TZ).strftime("%Y-%m-%d")
+    n_today = sum(line.startswith(f"posts/{today}-breaking-") and line.endswith(".done")
+                  for line in existing.splitlines())
+    if n_today >= MAX_PER_DAY:
+        print(f"Already {n_today} breaking posts today.")
+        return None
+
+    print("Checking macro news…")
+    ms = find_macro(now, existing)
+    if ms:
+        print(f"Breaking ({ms.label}): {ms.lead.source}: {ms.lead.title}")
+        return _write_outputs(out, MacroScene(ms), build_macro_caption(ms), ms.key, now,
+                              {"topic": ms.key, "headlines": [{"title": i.title, "source": i.source, "link": i.link}
+                                                              for i in ms.items[:5]]}, no_reel)
+
+    local = now.astimezone(config.TZ)
+    minute = local.hour * 60 + local.minute
+    if not (9 * 60 + 45 <= minute < 16 * 60 + 30):
+        print("Stock breaking news only runs during market hours.")
+        return None
     st = find(now, existing)
     if not st:
         print("No breaking story right now.")
         return None
     print(f"Breaking: {st.asset.ticker} {st.quote.pct:+.2f}% · {st.lead.source}: {st.lead.title}")
+    meta = _write_outputs(out, BreakingScene(st), build_caption(st), st.asset.ticker, now,
+                          {"ticker": st.asset.ticker, "pct": round(st.quote.pct, 3),
+                           "headlines": [{"title": i.title, "source": i.source, "link": i.link} for i in st.items[:5]]},
+                          no_reel, square=False)
+    headline = news.Headline(st.lead.title, st.lead.source, st.lead.link, st.lead.published)
+    image.render([st.quote], [st.quote], headline, now.date(), out / "post.jpg", NOW_PERIOD, BREAKING)
+    return meta
+
+
+# ======================================================================
+# Macro breaking news: central-bank rate decisions and tariffs
+# ======================================================================
+
+MACRO_FEEDS = (
+    ("CNBC", "https://www.cnbc.com/id/100003114/device/rss/rss.html"),
+    ("CNBC", "https://www.cnbc.com/id/20910258/device/rss/rss.html"),
+    ("CNBC", "https://www.cnbc.com/id/10000664/device/rss/rss.html"),
+    ("The Wall Street Journal", "https://feeds.content.dowjones.io/public/rss/RSSMarketsMain"),
+    ("The Globe and Mail", "https://www.theglobeandmail.com/arc/outboundfeeds/rss/category/business/"),
+    ("Financial Post", "https://financialpost.com/feed"),
+    ("CBC News", "https://www.cbc.ca/webfeed/rss/rss-business"),
+    ("Yahoo Finance", "https://feeds.finance.yahoo.com/rss/2.0/headline?s=SPY&region=US&lang=en-US"),
+    ("Yahoo Finance", "https://feeds.finance.yahoo.com/rss/2.0/headline?s=%5ETNX&region=US&lang=en-US"),
+)
+MACRO_TOPICS = {
+    # key: (label on the post, patterns that name the topic, needs rate words, hashtags)
+    "FED": ("Fed", (r"\bfed\b", r"federal reserve", r"\bfomc\b", r"\bpowell\b"), True, "#fed #interestrates"),
+    "BOC": ("Bank of Canada", (r"bank of canada", r"\bmacklem\b"), True, "#bankofcanada #interestrates"),
+    "TARIFFS": ("Tariffs", (r"\btariffs?\b",), False, "#tariffs #trade"),
+}
+RATE_WORDS = r"\b(rates?|interest|basis points?|bps|cut|cuts|hike|hikes|holds?|decision)\b"
+ACTION_WORDS = (r"\b(cuts?|lowers|raises|hikes?|holds|keeps|leaves|pauses|announces|imposes|slaps|signs|lifts|"
+                r"suspends|delays|unveils|approves|decision|votes|retaliat\w*|expands|ends|takes effect)\b")
+NOT_NEWS = (r"\b(could|may|might|would|expected|expects|likely|preview|ahead of|what to watch|what to expect|"
+            r"how|why|will the|odds|bets?|traders see|week ahead)\b")
+
+
+def _macro_items(hours: float = 3) -> list[Item]:
+    now = _time.time()
+    out, seen = [], set()
+    for _, url in MACRO_FEEDS:
+        try:
+            resp = requests.get(url, headers=HEADERS, timeout=15)
+            resp.raise_for_status()
+            feed = feedparser.parse(resp.content)
+        except Exception as exc:
+            print(f"  ! macro feed: {exc}")
+            continue
+        for e in feed.entries:
+            title = news._clean(e.get("title", ""))
+            parsed = e.get("published_parsed") or e.get("updated_parsed")
+            if not title or not parsed or title in seen:
+                continue
+            ts = calendar.timegm(parsed)
+            if now - ts > hours * 3600:
+                continue
+            seen.add(title)
+            out.append(Item(title, _domain(e.get("link", "")), e.get("link", ""), ts))
+    return out
+
+
+DECISION = {
+    # words that state the actual decision, best first
+    "rates": (r"\b(cuts?|lowers|raises|hikes?)\b.{0,25}\brates?\b", r"\b(holds|keeps|leaves)\b.{0,25}\brates?\b",
+              r"\b(quarter|half)[- ]point\b", r"\bbasis points?\b", r"\d(\.\d+)?%"),
+    "tariffs": (r"\b(imposes|slaps|announces|raises|hikes|lifts|suspends|delays|ends)\b.{0,30}\btariffs?\b",
+                r"\btariffs?\b.{0,20}\b(take effect|takes effect)\b", r"\d+%"),
+}
+
+
+def _decision_score(title: str, key: str) -> int:
+    low = title.lower()
+    pats = DECISION["tariffs" if key == "TARIFFS" else "rates"]
+    return sum(bool(re.search(p, low)) for p in pats)
+
+
+@dataclass
+class MacroStory:
+    key: str
+    label: str
+    hashtags: str
+    items: list
+    outlets: list
+    as_of: datetime
+    tiles: list            # [(label, value text, signed number for colour)]
+
+    @property
+    def lead(self) -> Item:
+        return self.items[0]
+
+
+def _market_tiles(now: datetime) -> list:
+    from .morning import _session_prices
+
+    tiles = []
+    fut = _session_prices(["ES=F", "NQ=F"], now, intraday_close=True)
+    for sym, label in (("ES=F", "S&P 500 futures"), ("NQ=F", "Nasdaq 100 futures")):
+        if sym in fut:
+            last, prev, _ = fut[sym]
+            pct = (last / prev - 1) * 100
+            tiles.append((label, f"{abs(pct):.2f}%", pct))
+    tnx = _session_prices(["^TNX"], now)
+    if "^TNX" in tnx:
+        last, prev, _ = tnx["^TNX"]
+        bps = (last - prev) * 100
+        change = "flat" if abs(bps) < 0.5 else f"{'+' if bps >= 0 else '−'}{abs(bps):.0f} bps"
+        tiles.append(("10-year yield", f"{last:.2f}% ({change})", bps))
+    return tiles
+
+
+def find_macro(now: datetime, existing: str) -> MacroStory | None:
+    today = now.astimezone(config.TZ).strftime("%Y-%m-%d")
+    posted = {line.split("-breaking-")[1].split("-")[0] for line in existing.splitlines()
+              if line.startswith(f"posts/{today}-breaking-") and line.endswith(".done")}
+    items = _macro_items()
+    for key, (label, patterns, needs_rate, tags) in MACRO_TOPICS.items():
+        if key in posted:
+            continue
+        hits = []
+        for it in items:
+            low = it.title.lower()
+            if not any(re.search(p, low) for p in patterns):
+                continue
+            if needs_rate and not re.search(RATE_WORDS, low):
+                continue
+            if not re.search(ACTION_WORDS, low) or re.search(NOT_NEWS, low):
+                continue
+            if any(re.search(p, low) for p in news.BLOCK_PATTERNS):
+                continue
+            hits.append(it)
+        hits.sort(key=lambda it: (it.trusted, _decision_score(it.title, key), it.published), reverse=True)
+        outlets = sorted({it.source for it in hits})
+        print(f"  {label}: {len(hits)} headlines from {len(outlets)} outlets")
+        if len(outlets) >= MIN_OUTLETS and hits and hits[0].trusted:
+            return MacroStory(key, label, tags, hits, outlets, now, _market_tiles(now))
+    return None
+
+
+class MacroScene:
+    def __init__(self, st: MacroStory):
+        self.st = st
+        lead_move = st.tiles[0][2] if st.tiles else 0
+        self.color = UP if lead_move >= 0 else DOWN
+        self.bg = _background(VIOLET if not st.tiles else self.color)
+
+    def frame(self, t: float) -> Image.Image:
+        st = self.st
+        layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        d = ImageDraw.Draw(layer)
+        f = F("Bold", 24)
+        label = f"BREAKING · {st.label.upper()}"
+        lw = sum(d.textlength(ch, font=f) + 3 for ch in label) - 3
+        x0, y0 = PAD, 190
+        d.rounded_rectangle((x0, y0, x0 + lw + 76, y0 + 56), radius=28, fill=(*DOWN, 60), outline=(*DOWN, 200), width=2)
+        blink = 1.0 if int(t * 2) % 2 == 0 else 0.35
+        d.ellipse((x0 + 24, y0 + 20, x0 + 40, y0 + 36), fill=a(DOWN, blink))
+        _spaced(d, (x0 + 54, y0 + 14), label, f, a(TEXT, 1), 3)
+        when = st.as_of.strftime("%b %-d · %-I:%M %p ET").upper()
+        df = F("SemiBold", 24)
+        d.text((W - PAD - d.textlength(when, font=df), y0 + 15), when, font=df, fill=a(TEXT_2, 1))
+
+        # The headline is the hook: on screen from the first frame.
+        y = 310
+        size = 74
+        lines = _wrap(d, st.lead.title, F("Black", size), CW, 5)
+        if len(lines) > 3:
+            size = 62
+            lines = _wrap(d, st.lead.title, F("Black", size), CW, 5)
+        for line in lines:
+            d.text((PAD, y), line, font=F("Black", size), fill=a(TEXT, 1))
+            y += int(size * 1.15)
+        d.text((PAD, y + 8), st.lead.source.upper(), font=F("SemiBold", 24), fill=a(TEXT_3, 1))
+        y += 70
+
+        # Market reaction tiles.
+        if st.tiles:
+            p = prog(t, 0.6, 0.4)
+            _spaced(d, (PAD, y), "MARKETS NOW", F("Bold", 22), a(VIOLET, p), 3)
+            y += 40
+            for i, (lab, val, num) in enumerate(st.tiles[:3]):
+                pi = prog(t, 0.6 + 0.15 * i, 0.35)
+                col = UP if num >= 0 else DOWN
+                d.rounded_rectangle((PAD, y, PAD + CW, y + 84), radius=22, fill=(255, 255, 255, int(16 * pi)),
+                                    outline=(255, 255, 255, int(40 * pi)), width=2)
+                d.text((PAD + 24, y + 26), lab.upper(), font=F("Bold", 22), fill=a(TEXT_3, pi))
+                vf = F("ExtraBold", 34)
+                vw = d.textlength(val, font=vf)
+                _arrow(d, PAD + CW - 24 - vw - 34, y + 42, 22, num >= 0, a(col, pi))
+                d.text((PAD + CW - 24 - vw, y + 22), val, font=vf, fill=a(TEXT, pi))
+                y += 96
+            y += 10
+
+        second = next((it for it in st.items[1:] if it.source != st.lead.source), None)
+        if second:
+            p2 = prog(t, 1.6, 0.45)
+            for line in _wrap(d, second.title, F("Bold", 32), CW, 3):
+                d.text((PAD, y), line, font=F("Bold", 32), fill=a(TEXT_2, p2))
+                y += 42
+            d.text((PAD, y + 4), second.source.upper(), font=F("SemiBold", 20), fill=a(TEXT_3, p2))
+            y += 48
+        others = [o for o in st.outlets if o not in (st.lead.source, second.source if second else "")]
+        if others:
+            d.text((PAD, y + 10), "Also reported by: " + ", ".join(others[:4]), font=F("Medium", 22),
+                   fill=a(TEXT_3, prog(t, 2.4, 0.45)))
+            y += 50
+        d.text((PAD, y + 16), "Market data: Yahoo Finance · Not financial advice", font=F("Medium", 20),
+               fill=a(TEXT_3, prog(t, 2.4, 0.45)))
+        img = Image.alpha_composite(self.bg, layer)
+        if t >= 6.6:
+            img = BreakingScene._outro(self, img, t)
+        return img.convert("RGB")
+
+
+def build_macro_caption(st: MacroStory) -> str:
+    parts = [f"🚨 Breaking: {st.lead.title} ({st.lead.source})", ""]
+    if st.tiles:
+        bits = []
+        for lab, val, num in st.tiles:
+            if "yield" in lab:
+                bits.append(f"{lab}: {val}")
+            else:
+                bits.append(f"{lab}: {'+' if num >= 0 else '−'}{val}")
+        parts += [f"📊 Markets as of {st.as_of:%-I:%M %p} ET: " + " · ".join(bits), ""]
+    second = next((it for it in st.items[1:] if it.source != st.lead.source), None)
+    if second:
+        parts += [f"📰 Also: {second.title} ({second.source})", ""]
+    parts += ["Reported by: " + ", ".join(st.outlets[:6]), "",
+              f"💬 What's your take on the {st.label.lower() if st.label == 'Tariffs' else st.label} news?",
+              "🔔 Follow for breaking market news, the morning brief and the closing wraps.", "",
+              "Headlines from the outlets named above; market data from Yahoo Finance. "
+              "For information only, not investment advice.", "",
+              f"#breakingnews {st.hashtags}"]
+    return "\n".join(parts)[:2200]
+
+
+def _square_from(img: Image.Image, out: Path, color) -> None:
+    """Fallback 1080x1080 image (used only if the Reel fails): the story card, centred."""
+    bg = _background(color).crop((0, 420, 1080, 1500)).convert("RGB")
+    card = img.resize((int(1080 * 1080 / 1920), 1080))
+    bg.paste(card, ((1080 - card.width) // 2, 0))
+    bg.save(out, "JPEG", quality=92)
+
+
+def _write_outputs(out: Path, scene, caption_text: str, stamp_key: str, now: datetime, extra: dict,
+                   no_reel: bool, square: bool = True) -> dict:
     out.mkdir(parents=True, exist_ok=True)
-    scene = BreakingScene(st)
     if not no_reel:
         print("Rendering the Reel video…")
         encode(scene.frame, out / "reel.mp4", lambda wav: _sound(wav, 2, True, row_start=0.6, row_gap=1.0,
                                                                     headline_t=2.4, outro_t=6.6))
-    # Story: the full card plus a pointer to the Reel.
     img = scene.frame(5.0).convert("RGBA")
     layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
@@ -347,17 +626,14 @@ def build(out: Path, now: datetime | None = None, existing: str = "", no_reel: b
     x0 = (W - w) / 2
     d.rounded_rectangle((x0, 1700, x0 + w, 1784), radius=42, fill=(*scene.color, 235))
     d.text((x0 + 48, 1721), text, font=f, fill=(8, 10, 24, 255))
-    Image.alpha_composite(img, layer).convert("RGB").save(out / "story.jpg", "JPEG", quality=92)
-    # Square image, used only if the Reel fails.
-    headline = news.Headline(st.lead.title, st.lead.source, st.lead.link, st.lead.published)
-    image.render([st.quote], [st.quote], headline, now.date(), out / "post.jpg", NOW_PERIOD, BREAKING)
-    text = build_caption(st)
-    (out / "caption.txt").write_text(text)
+    story_img = Image.alpha_composite(img, layer).convert("RGB")
+    story_img.save(out / "story.jpg", "JPEG", quality=92)
+    if square:
+        _square_from(story_img, out / "post.jpg", scene.color)
+    (out / "caption.txt").write_text(caption_text)
     local = now.astimezone(config.TZ)
     meta = {"theme": "breaking", "date": local.date().isoformat(),
-            "stamp": f"{local.date().isoformat()}-breaking-{st.asset.ticker}-{local:%H%M}",
-            "ticker": st.asset.ticker, "pct": round(st.quote.pct, 3),
-            "headlines": [{"title": i.title, "source": i.source, "link": i.link} for i in st.items[:5]]}
+            "stamp": f"{local.date().isoformat()}-breaking-{stamp_key}-{local:%H%M}", **extra}
     (out / "meta.json").write_text(json.dumps(meta, indent=2))
-    print(f"\nWrote {out}\n\n{text}")
+    print(f"\nWrote {out}\n\n{caption_text}")
     return meta

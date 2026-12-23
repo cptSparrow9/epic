@@ -89,8 +89,8 @@ def fetch(now: datetime | None = None):
         raise NoPremarket("Fewer than 3 stocks traded pre-market today; the market is probably closed.")
 
     by_symbol = {x.symbol: x for x in assets}
-    quotes = [Quote(s, by_symbol[s].name, last, prev, ts.date(), ts.date(), by_symbol[s].ticker)
-              for s, (last, prev, ts) in pre.items()]
+    quotes = [Quote(s, by_symbol[s].name, last, prev, ts.date(), ts.date(), by_symbol[s].ticker, "",
+                    by_symbol[s].sector) for s, (last, prev, ts) in pre.items()]
     movers = market.biggest_moves(quotes, config.MAX_STOCKS)
     as_of = max(v[2] for v in pre.values())
 
@@ -221,7 +221,7 @@ class MorningScene:
             price = fmt_price(q.close, "$")
             price_left = PAD + 330 - d.textlength(price, font=pf) + dx
             room = price_left - (x0 + 22) - 12
-            name, size = q.name, 19
+            name, size = q.label, 19
             while size > 14 and d.textlength(name, font=F("Medium", size)) > room:
                 size -= 1
             d.text((x0 + 22, cy + 6), name, font=F("Medium", size), fill=a(TEXT_3, ps))
@@ -300,7 +300,8 @@ def build_caption(tiles, movers, headlines, as_of: datetime) -> str:
     for q in movers:
         dot = "🟢" if q.pct > 0 else "🔴" if q.pct < 0 else "⚪"
         sign = "+" if q.pct > 0 else "−"
-        parts.append(f"{dot} {q.name} ${q.ticker}: {sign}{abs(q.pct):.2f}% to {fmt_price(q.close)}")
+        sector = f" ({q.sector})" if q.sector else ""
+        parts.append(f"{dot} {q.name} ${q.ticker}{sector}: {sign}{abs(q.pct):.2f}% to {fmt_price(q.close)}")
     if headlines:
         parts += ["", "📰 Top stories:"] + [f"• {h.title} ({h.source})" for h in headlines]
     big = max(movers, key=lambda q: abs(q.pct)) if movers else None

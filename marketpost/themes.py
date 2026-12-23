@@ -12,6 +12,7 @@ class Asset:
     tag: str = ""               # hashtag, e.g. "#rbc"
     search: tuple = ()          # names headlines use, e.g. ("RBC", "Royal Bank")
     currency: str = ""          # "" = the theme's currency; "C$" for TSX listings
+    sector: str = ""            # short sector label shown with the name, e.g. "Memory"
 
     @property
     def ticker(self) -> str:
@@ -51,30 +52,66 @@ class Theme:
         return self.window or (self.hour * 60, (self.hour + 3) * 60)
 
 
+def _s(sector: str, *assets: tuple) -> tuple:
+    """Assets of one sector: (symbol, name, hashtag, names headlines use)."""
+    return tuple(Asset(sym, name, tag, search, "", sector) for sym, name, tag, search in assets)
+
+
+# "AI stocks" = the whole AI build-out: platforms, data centers, chips, networking, memory,
+# robotics, cybersecurity, AI software, space & defense, and the nuclear power behind it.
+AI_ASSETS = (
+    _s("AI", ("NVDA", "NVIDIA", "#nvidia", ("Nvidia",)), ("MSFT", "Microsoft", "#microsoft", ()),
+       ("GOOGL", "Alphabet", "#google", ("Alphabet", "Google")), ("META", "Meta Platforms", "#meta", ("Meta",)),
+       ("AMZN", "Amazon", "#amazon", ()), ("ANT", "Anthropic", "#anthropic", ()))
+    + _s("Data center", ("NBIS", "Nebius", "#nebius", ()), ("CRWV", "CoreWeave", "#coreweave", ()),
+         ("VRT", "Vertiv", "#vertiv", ()), ("EQIX", "Equinix", "#equinix", ()),
+         ("DLR", "Digital Realty", "#digitalrealty", ()), ("SMCI", "Super Micro", "#supermicro", ("Super Micro", "Supermicro")),
+         ("DELL", "Dell", "#dell", ()))
+    + _s("Semis", ("AMD", "AMD", "#amd", ()), ("AVGO", "Broadcom", "#broadcom", ()),
+         ("TSM", "TSMC", "#tsmc", ("TSMC", "Taiwan Semiconductor")), ("ARM", "Arm Holdings", "#armholdings", ("Arm",)),
+         ("INTC", "Intel", "#intel", ()), ("QCOM", "Qualcomm", "#qualcomm", ()), ("ASML", "ASML", "#asml", ()),
+         ("AMAT", "Applied Materials", "#appliedmaterials", ()), ("LRCX", "Lam Research", "#lamresearch", ()))
+    + _s("Networking", ("ANET", "Arista", "#arista", ("Arista",)), ("CSCO", "Cisco", "#cisco", ()),
+         ("MRVL", "Marvell", "#marvell", ()), ("CRDO", "Credo", "#credo", ("Credo",)), ("CIEN", "Ciena", "#ciena", ()),
+         ("COHR", "Coherent", "#coherent", ()))
+    + _s("Memory", ("MU", "Micron", "#micron", ()), ("WDC", "Western Digital", "#westerndigital", ()),
+         ("STX", "Seagate", "#seagate", ()), ("SNDK", "SanDisk", "#sandisk", ("SanDisk", "Sandisk")))
+    + _s("Robotics", ("TSLA", "Tesla", "#tesla", ()), ("ISRG", "Intuitive Surgical", "#intuitivesurgical", ("Intuitive",)),
+         ("SYM", "Symbotic", "#symbotic", ()), ("TER", "Teradyne", "#teradyne", ()),
+         ("ROK", "Rockwell Automation", "#rockwell", ("Rockwell",)))
+    + _s("Cyber", ("CRWD", "CrowdStrike", "#crowdstrike", ()), ("PANW", "Palo Alto Networks", "#paloaltonetworks", ("Palo Alto",)),
+         ("ZS", "Zscaler", "#zscaler", ()), ("FTNT", "Fortinet", "#fortinet", ()), ("NET", "Cloudflare", "#cloudflare", ()),
+         ("S", "SentinelOne", "#sentinelone", ()))
+    + _s("AI software", ("PLTR", "Palantir", "#palantir", ()), ("ORCL", "Oracle", "#oracle", ()),
+         ("CRM", "Salesforce", "#salesforce", ()), ("NOW", "ServiceNow", "#servicenow", ()),
+         ("SNOW", "Snowflake", "#snowflake", ()), ("PATH", "UiPath", "#uipath", ()))
+    + _s("Space & defense", ("LMT", "Lockheed Martin", "#lockheedmartin", ("Lockheed",)), ("RTX", "RTX", "#rtx", ("RTX", "Raytheon")),
+         ("NOC", "Northrop Grumman", "#northropgrumman", ("Northrop",)), ("GD", "General Dynamics", "#generaldynamics", ()),
+         ("RKLB", "Rocket Lab", "#rocketlab", ()), ("ASTS", "AST SpaceMobile", "#astspacemobile", ()))
+    + _s("Nuclear", ("CEG", "Constellation Energy", "#constellationenergy", ("Constellation",)), ("VST", "Vistra", "#vistra", ()),
+         ("OKLO", "Oklo", "#oklo", ()), ("SMR", "NuScale", "#nuscale", ()), ("CCJ", "Cameco", "#cameco", ()),
+         ("BWXT", "BWX Technologies", "#bwxt", ("BWX",)), ("LEU", "Centrus Energy", "#centrus", ("Centrus",)))
+)
+
 AI = Theme(
     key="ai", label="AI Stocks", plural="AI stocks", adj="AI-stock", hour=17, currency="$",
     hashtags="#AIstocks #stockmarket",
-    assets=(
-        Asset("NVDA", "NVIDIA", "#nvidia"), Asset("MSFT", "Microsoft", "#microsoft"),
-        Asset("GOOGL", "Alphabet", "#google", ("Alphabet", "Google")),
-        Asset("META", "Meta Platforms", "#meta", ("Meta",)), Asset("AMZN", "Amazon", "#amazon"),
-        Asset("AMD", "AMD", "#amd"), Asset("AVGO", "Broadcom", "#broadcom"),
-        Asset("TSM", "TSMC", "#tsmc", ("TSMC", "Taiwan Semiconductor")), Asset("ORCL", "Oracle", "#oracle"),
-        Asset("PLTR", "Palantir", "#palantir"), Asset("ARM", "Arm Holdings", "#armholdings", ("Arm",)),
-        Asset("ANT", "Anthropic", "#anthropic"),
-        Asset("NBIS", "Nebius", "#nebius", ("Nebius",)),
-    ),
+    assets=AI_ASSETS,
     feeds=(
         ("CNBC", "https://www.cnbc.com/id/19854910/device/rss/rss.html"),
         ("CNBC", "https://www.cnbc.com/id/100003114/device/rss/rss.html"),
         ("The Wall Street Journal", "https://feeds.content.dowjones.io/public/rss/RSSWSJD"),
+        ("The Wall Street Journal", "https://feeds.content.dowjones.io/public/rss/RSSMarketsMain"),
         ("TechCrunch", "https://techcrunch.com/category/artificial-intelligence/feed/"),
         ("The Verge", "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml"),
     ),
     topic_words={
-        "ai": 3, "artificial intelligence": 4, "openai": 3, "chatgpt": 2, "chip": 3, "chips": 3,
+        "ai": 3, "artificial intelligence": 4, "openai": 3, "chatgpt": 2, "agents": 2, "chip": 3, "chips": 3,
         "chipmaker": 3, "semiconductor": 3, "semiconductors": 3, "data center": 3, "data centers": 3,
-        "gpu": 3, "nasdaq": 2, "tech stocks": 4,
+        "gpu": 3, "nasdaq": 2, "tech stocks": 4, "memory": 2, "storage": 1, "hbm": 3, "networking": 2,
+        "robot": 3, "robots": 3, "robotics": 3, "humanoid": 3, "cybersecurity": 3, "cyberattack": 3, "hack": 2,
+        "defense": 2, "pentagon": 2, "space": 2, "satellite": 2, "rocket": 2, "nuclear": 3, "uranium": 3,
+        "reactor": 3, "power demand": 3, "export controls": 3,
     },
 )
 
@@ -196,9 +233,10 @@ MORNING = Theme(
 BREAKING = Theme(
     key="breaking", label="Breaking", plural="stocks", adj="breaking", hour=9, currency="$",
     hashtags="#breakingnews #stockmarket", assets=(), feeds=(),
-    window=(9 * 60 + 45, 16 * 60 + 30),  # 9:45 am-4:30 pm Toronto, checked on every run;
-                                         # after that the evening wraps cover the day
-    repeatable=True, max_per_day=2,
+    # Checked on every run, 8 am-8 pm Toronto: macro news (Fed, Bank of Canada, tariffs) any
+    # time in that window; big stock moves only during market hours (9:45 am-4:30 pm).
+    window=(8 * 60, 20 * 60),
+    repeatable=True, max_per_day=3,
 )
 
 # Scheduled themes. US_BANKS and CA_BANKS stay defined (BANKS combines them).

@@ -106,10 +106,16 @@ def cmd_build(args) -> int:
             period = market.MONTH     # Sunday: month in review
         else:
             period = market.DAY
-        quotes = market.fetch_quotes(assets, period.bars)
-        if period is market.DAY and args.period == "auto" and not any(q.as_of == today for q in quotes):
-            print("  Market closed today (holiday); posting the week in review instead.")
-            period = market.WEEK
+        if period is market.DAY:
+            # Daily close from today's 5-minute bars (Yahoo's daily bars can lag for hours).
+            quotes = market.fetch_session(assets, now)
+            if len(quotes) < 2:
+                if args.period != "auto":
+                    raise SystemExit("No trading today, so there is no daily close to post.")
+                print("  Market closed today (holiday); posting the week in review instead.")
+                period = market.WEEK
+                quotes = market.fetch_quotes(assets, period.bars)
+        else:
             quotes = market.fetch_quotes(assets, period.bars)
         latest = max(q.as_of for q in quotes)
         quotes = [q for q in quotes if q.as_of == latest]  # drop any without the latest price

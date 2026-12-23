@@ -43,6 +43,8 @@ class Theme:
     crypto: bool = False        # trades 24/7: always a 24-hour post, no weekend recaps
     window: tuple = ()          # (start, end) in minutes after midnight; default: hour .. hour+3
     weekdays_only: bool = False
+    repeatable: bool = False    # may post several times a day (breaking news)
+    max_per_day: int = 1
 
     @property
     def window_minutes(self) -> tuple:
@@ -60,6 +62,7 @@ AI = Theme(
         Asset("TSM", "TSMC", "#tsmc", ("TSMC", "Taiwan Semiconductor")), Asset("ORCL", "Oracle", "#oracle"),
         Asset("PLTR", "Palantir", "#palantir"), Asset("ARM", "Arm Holdings", "#armholdings", ("Arm",)),
         Asset("ANT", "Anthropic", "#anthropic"),
+        Asset("NBIS", "Nebius", "#nebius", ("Nebius",)),
     ),
     feeds=(
         ("CNBC", "https://www.cnbc.com/id/19854910/device/rss/rss.html"),
@@ -190,8 +193,16 @@ MORNING = Theme(
     weekdays_only=True,
 )
 
+BREAKING = Theme(
+    key="breaking", label="Breaking", plural="stocks", adj="breaking", hour=9, currency="$",
+    hashtags="#breakingnews #stockmarket", assets=(), feeds=(),
+    window=(9 * 60 + 45, 16 * 60 + 30),  # 9:45 am-4:30 pm Toronto, checked on every run;
+                                         # after that the evening wraps cover the day
+    repeatable=True, max_per_day=2,
+)
+
 # Scheduled themes. US_BANKS and CA_BANKS stay defined (BANKS combines them).
-THEMES = {t.key: t for t in (MORNING, AI, BANKS, CRYPTO)}
+THEMES = {t.key: t for t in (MORNING, AI, BANKS, CRYPTO, BREAKING)}
 
 
 def assets(theme: Theme) -> list[Asset]:

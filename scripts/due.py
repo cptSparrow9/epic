@@ -29,8 +29,10 @@ existing = Path(args.existing).read_text() if args.existing and Path(args.existi
 due = []
 for key, theme in THEMES.items():
     # Done = a post for this theme today that was published (or opened as a draft).
-    done = any(line.startswith(f"posts/{today}-{key}-") and line.endswith(".done")
-               for line in existing.splitlines())
+    # Repeatable themes (breaking news) are done once they reach max_per_day.
+    n_done = sum(line.startswith(f"posts/{today}-{key}-") and line.endswith(".done")
+                 for line in existing.splitlines())
+    done = n_done >= theme.max_per_day
     if args.manual:
         if args.theme in ("all", key) and (args.force or not done):
             due.append(key)

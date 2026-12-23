@@ -2,11 +2,13 @@
 
 **Morning brief** (weekdays, 8:45–9:25 am, so it is out before the 9:30 open): a Reel and a Story with S&P 500 and Nasdaq futures, Bitcoin and Ethereum (24 h), the 5 biggest **pre-market** movers among the AI stocks, US banks and the Canadian banks' New York listings, and the top 3 stories of the morning. It skips market holidays (no pre-market trading).
 
+**Breaking** (market hours, 9:45 am–4:30 pm): when a stock or coin we follow makes a big move (about 5% for AI stocks, 3.75% for banks, 7.5% over 24 h for crypto) **and** at least 2 outlets are reporting on that company, with the headline shown coming from a trusted outlet (Reuters, CNBC, WSJ, Yahoo Finance, The Globe and Mail…), it posts a "BREAKING" Reel and Story: the move, the headlines and their sources. It states the facts side by side and never claims the news caused the move. At most 2 a day, one per company.
+
 Then three evening themes, each posting **a Reel and a Story** every day (Toronto time):
 
 | Theme | Tracks | Posts from |
 |---|---|---|
-| `ai` | 12 AI stocks: NVIDIA, Microsoft, Alphabet, Meta, Amazon, AMD, Broadcom, TSMC, Oracle, Palantir, Arm, Anthropic | 5 pm |
+| `ai` | 13 AI stocks: NVIDIA, Microsoft, Alphabet, Meta, Amazon, AMD, Broadcom, TSMC, Oracle, Palantir, Arm, Anthropic, Nebius | 5 pm |
 | `banks` | US: JPMorgan, Bank of America, Wells Fargo, Citi, Goldman Sachs, Morgan Stanley, U.S. Bancorp, PNC; Canada's Big Six: RBC, TD, Scotiabank, BMO, CIBC, National Bank (in C$) | 6 pm |
 | `crypto` | Bitcoin, Ethereum, XRP, BNB, Solana, Dogecoin, Cardano, TRON, Avalanche, Chainlink, Polkadot, Litecoin | 8 pm |
 
@@ -118,6 +120,7 @@ To check a token on your Mac, put it in `.env` (copy `.env.example`), then run `
 |---|---|
 | `marketpost/themes.py` | The themes: assets, labels, hashtags, feeds, posting hours |
 | `marketpost/morning.py` | The morning brief: futures, pre-market movers, top stories, Reel and Story |
+| `marketpost/breaking.py` | Breaking posts: big intraday moves plus confirmed news (Yahoo per-stock feeds) |
 | `marketpost/market.py` | Prices (daily closes; 24-hour for crypto) and picking the biggest moves |
 | `marketpost/news.py` | RSS headlines per theme, scoring and the advice filter |
 | `marketpost/image.py` | The 1080×1080 image |
@@ -137,7 +140,7 @@ To check a token on your Mac, put it in `.env` (copy `.env.example`), then run `
 
 - Yahoo Finance data through `yfinance` is free but unofficial. If it changes, the run fails, and GitHub emails you about the failed workflow.
 - GitHub's scheduled runs can start late at busy times; each theme has a 3-hour window, so a late run still posts.
-- The Instagram API allows up to 100 posts per 24 hours; this uses up to 8 (morning brief + 3 evening themes, each a Reel + Story).
+- The Instagram API allows up to 100 posts per 24 hours; this uses up to 12 (morning brief, up to 2 breaking posts and 3 evening themes, each a Reel + Story).
 - Pre-market quotes are thinner and can lag; the morning brief says so and shows the time of the data. Futures use the 4 pm ET price as the previous close, because Yahoo's daily futures bars are unreliable.
 - The `post-images` branch keeps only the last 14 days of media and is rewritten each day, so the repo stays small.
 - Reels made through the API can't use Instagram's music library; the video has its own soft sound cues.

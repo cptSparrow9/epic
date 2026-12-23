@@ -13,7 +13,7 @@ on:
       theme:
         description: "Which theme to post"
         type: choice
-        options: [all, morning, ai, banks, crypto]
+        options: [all, morning, ai, banks, crypto, breaking]
         default: all
       mode:
         description: "draft = send to me for review, publish = post to Instagram, default = use the DRAFT_MODE variable"
@@ -123,7 +123,7 @@ jobs:
             echo "::group::$t"
             out="out/$t"
             mkdir -p "$out"
-            if ! python -m marketpost build --theme "$t" --period "$PERIOD" --out "$out" > "$out.log" 2>&1; then
+            if ! python -m marketpost build --theme "$t" --period "$PERIOD" --out "$out" --existing "$RUNNER_TEMP/existing.txt" > "$out.log" 2>&1; then
               cat "$out.log"; echo "::error::$t: build failed"; failed="$failed $t"; echo "::endgroup::"; continue
             fi
             cat "$out.log"

@@ -1,6 +1,6 @@
 """Command line.
 
-  python -m marketpost build --theme morning|ai|usbanks|cabanks|crypto [--out out]
+  python -m marketpost build --theme morning|ai|banks|crypto|breaking [--out out]
                             [--period auto|day|week|month] [--respect-schedule] [--no-reel]
       Fetch prices and news for a theme; write post.jpg, reel.mp4, caption.txt, meta.json.
 
@@ -67,6 +67,16 @@ def cmd_build(args) -> int:
     today = now.date()
     theme = themes.THEMES[args.theme]
     assets = themes.assets(theme)
+
+    if theme.key == "breaking":
+        from . import breaking
+
+        existing = Path(args.existing).read_text() if args.existing and Path(args.existing).exists() else ""
+        meta = breaking.build(Path(args.out), existing=existing, no_reel=args.no_reel)
+        if not meta:
+            return _skip("no breaking story")
+        _github_output(skip="false", stamp=meta["stamp"])
+        return 0
 
     if theme.key == "morning":
         from . import morning
@@ -237,6 +247,7 @@ def main(argv=None) -> int:
     b = sub.add_parser("build", help="make the image and caption")
     b.add_argument("--out", default="out")
     b.add_argument("--theme", choices=list(themes.THEMES), default="ai")
+    b.add_argument("--existing", help="file listing today's posts (breaking news uses it for daily limits)")
     b.add_argument("--as-of", help="morning brief only: replay a past morning, e.g. 2026-12-21T09:00 (New York time)")
     b.add_argument("--no-reel", action="store_true", help="skip rendering the video")
     b.add_argument("--period", choices=["auto", "day", "week", "month"], default="auto",

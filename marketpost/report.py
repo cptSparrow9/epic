@@ -12,8 +12,8 @@ from pathlib import Path
 
 from . import config, instagram, themes
 
-THEME_NAMES = {"ai": "AI stocks", "usbanks": "US banks", "cabanks": "Canadian banks", "crypto": "Crypto",
-               "other": "Other"}
+THEME_NAMES = {"morning": "Morning brief", "ai": "AI stocks", "banks": "Banks", "usbanks": "US banks",
+               "cabanks": "Canadian banks", "crypto": "Crypto", "breaking": "Breaking news", "other": "Other"}
 WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
 

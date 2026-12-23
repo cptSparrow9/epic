@@ -61,21 +61,21 @@ def a(c, alpha: float):
 
 # ---------- static background ----------
 
-def _background(color) -> Image.Image:
-    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
-    t = np.clip(0.7 * yy / H + 0.3 * xx / W, 0, 1)[..., None]
+def _background(color, w: int = W, h: int = H) -> Image.Image:
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    t = np.clip(0.7 * yy / h + 0.3 * xx / w, 0, 1)[..., None]
     arr = (np.array(BG_TOP) * (1 - t) + np.array(BG_BOTTOM) * t).astype(np.uint8)
     img = Image.fromarray(arr, "RGB").convert("RGBA")
 
-    layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
-    for y in range(18, H, 36):
-        for x in range(18, W, 36):
+    for y in range(18, h, 36):
+        for x in range(18, w, 36):
             d.ellipse((x - 1.4, y - 1.4, x + 1.4, y + 1.4), fill=(255, 255, 255, 16))
     img = Image.alpha_composite(img, layer)
 
-    for (cx, cy, r, c, al) in [(880, 420, 420, color, 80), (140, 1700, 380, VIOLET, 60)]:
-        g = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    for (cx, cy, r, c, al) in [(w - 200, h * 0.22, 420, color, 80), (140, h * 0.88, 380, VIOLET, 60)]:
+        g = Image.new("RGBA", (w, h), (0, 0, 0, 0))
         ImageDraw.Draw(g).ellipse((cx - r, cy - r, cx + r, cy + r), fill=(*c, al))
         img = Image.alpha_composite(img, g.filter(ImageFilter.GaussianBlur(r * 0.45)))
     return img

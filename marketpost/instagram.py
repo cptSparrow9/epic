@@ -225,3 +225,21 @@ def media_insights(media_id: str) -> dict:
                 raise NoInsights(str(exc)) from exc
             continue  # a metric not offered for this kind of post: try the smaller set
     return {}
+
+
+def publish_carousel(image_urls: list[str], caption: str) -> str:
+    """Publish 2-10 images as one carousel post. Returns the media id."""
+    if not 2 <= len(image_urls) <= 10:
+        raise InstagramError(f"A carousel needs 2-10 images, got {len(image_urls)}.")
+    token = _token()
+    uid = _user_id(token)
+    children = []
+    for url in image_urls:
+        wait_for_url(url, kind="image")
+        cid = _call("POST", f"{uid}/media", token, image_url=url, is_carousel_item="true")["id"]
+        _wait_container(cid, token, tries=30, every=3)
+        children.append(cid)
+    parent = _call("POST", f"{uid}/media", token, media_type="CAROUSEL", children=",".join(children),
+                   caption=caption)["id"]
+    _wait_container(parent, token, tries=30, every=5)
+    return _publish_container(uid, parent, token)

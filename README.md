@@ -16,6 +16,10 @@ Then three evening themes, each posting **a Reel and a Story** every day (Toront
 | `banks` | US: JPMorgan, Bank of America, Wells Fargo, Citi, Goldman Sachs, Morgan Stanley, U.S. Bancorp, PNC; Canada's Big Six: RBC, TD, Scotiabank, BMO, CIBC, National Bank (in C$) | 6 pm |
 | `crypto` | Bitcoin, Ethereum, XRP, BNB, Solana, Dogecoin, Cardano, TRON, Avalanche, Chainlink, Polkadot, Litecoin | 8 pm |
 
+**AI stocks extras:**
+- **Saturday: weekly sector carousel** (10 slides, 1080×1350) in place of the weekly Reel: a heatmap cover ranking the 9 sector groups by average weekly move ("Data centers led, Cyber lagged"), then one slide per sector with every stock, best and worst highlighted. ("AI" and "AI software & agents" share a slide, because Instagram's API allows 10 slides.)
+- **Weekdays: a second Story** with the daily sector heatmap, so followers see every sector at a glance.
+
 Each post shows the **5 biggest moves**, up or down:
 - **Stock themes:** Mon–Fri the daily close; Saturday the week in review; Sunday the month in review; on that market's holidays, the week in review.
 - **Crypto:** trades every day, so always the last 24 hours.
@@ -124,6 +128,7 @@ To check a token on your Mac, put it in `.env` (copy `.env.example`), then run `
 |---|---|
 | `marketpost/themes.py` | The themes: assets, labels, hashtags, feeds, posting hours |
 | `marketpost/morning.py` | The morning brief: futures, pre-market movers, top stories, Reel and Story |
+| `marketpost/sectors.py` | Sector groups, the weekly carousel and the daily heatmap Story |
 | `marketpost/breaking.py` | Breaking posts: big intraday moves plus confirmed news (Yahoo per-stock feeds), and Fed / Bank of Canada / tariff news |
 | `marketpost/market.py` | Prices (daily closes; 24-hour for crypto) and picking the biggest moves |
 | `marketpost/news.py` | RSS headlines per theme, scoring and the advice filter |

@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
 import os
 import sys
 from datetime import datetime
@@ -135,7 +136,32 @@ def cmd_build(args) -> int:
     print(f"  {top.source}: {top.title}" if top else "  no suitable headline found")
 
     out = Path(args.out)
+
+    # Saturday's AI recap is a sector carousel (cover heatmap + one slide per sector).
+    if theme.key == "ai" and period is market.WEEK and (now.weekday() == 5 or args.period == "week"):
+        from . import sectors
+
+        slides, groups = sectors.build_carousel(quotes, period, out)
+        shutil.copy(slides[0], out / "post.jpg")   # the cover, also the fallback image
+        when = story.date_range(quotes, period)
+        handle = config.BRAND_HANDLE or "our profile"
+        sectors.heatmap_story(quotes, today, out / "story.jpg", label="AI STOCKS · SECTORS THIS WEEK",
+                              right=when.upper(), banner=f"Every sector, slide by slide, on {handle}")
+        text = sectors.carousel_caption(groups, quotes, period)
+        (out / "caption.txt").write_text(text)
+        meta = {"theme": theme.key, "date": today.isoformat(), "period": period.key, "format": "carousel",
+                "stamp": stamp, "slides": len(slides),
+                "sectors": [{"name": g.name, "avg": round(g.avg, 3)} for g in groups]}
+        (out / "meta.json").write_text(json.dumps(meta, indent=2))
+        print(f"\nWrote {len(slides)} carousel slides in {out / 'slides'}\n\n{text}")
+        _github_output(skip="false", stamp=stamp)
+        return 0
+
     image.render(shown, quotes, top, today, out / "post.jpg", period, theme)
+    if theme.key == "ai" and period is market.DAY:
+        from . import sectors
+
+        sectors.heatmap_story(quotes, today, out / "story2.jpg")   # second Story: every sector today
     reel.story_image(shown, top, today, out / "story.jpg", period, theme, quotes)
     if not args.no_reel:
         print("Rendering the Reel video…")
@@ -173,16 +199,27 @@ _RECORD = None
 def cmd_publish(args) -> int:
     global _RECORD
     _RECORD = args.record
-    code = _publish_posts(args) if (args.image_url or args.video_url) else 0
-    if args.story_url:
+    code = 0
+    if args.carousel:
         try:
-            print(f"Published the Story. Media id: {instagram.publish_story(args.story_url)}")
+            urls = [u for u in args.carousel.split(",") if u]
+            media_id = instagram.publish_carousel(urls, Path(args.caption_file).read_text())
+            print(f"Published the carousel ({len(urls)} slides). Media id: {media_id}")
+            _record("carousel")
+        except instagram.InstagramError as exc:
+            print(f"Error: the carousel failed: {exc}", file=sys.stderr)
+            code = 1
+    elif args.image_url or args.video_url:
+        code = _publish_posts(args)
+    for i, url in enumerate(args.story_url or [], 1):
+        try:
+            print(f"Published Story {i}. Media id: {instagram.publish_story(url)}")
             _record("story")
         except instagram.InstagramError as exc:
-            print(f"Error: the Story failed: {exc}", file=sys.stderr)
+            print(f"Error: Story {i} failed: {exc}", file=sys.stderr)
             code = 1
-    if not (args.image_url or args.video_url or args.story_url):
-        raise instagram.InstagramError("Give --image-url, --video-url and/or --story-url.")
+    if not (args.carousel or args.image_url or args.video_url or args.story_url):
+        raise instagram.InstagramError("Give --carousel, --image-url, --video-url and/or --story-url.")
     return code
 
 
@@ -265,7 +302,8 @@ def main(argv=None) -> int:
     pub.add_argument("--image-url", help="public JPEG URL (also the fallback if the Reel fails)")
     pub.add_argument("--video-url", help="public MP4 URL: posts a Reel")
     pub.add_argument("--both", action="store_true", help="post the image and the Reel (no fallback)")
-    pub.add_argument("--story-url", help="public 1080x1920 JPEG URL: also posts it as a Story")
+    pub.add_argument("--story-url", action="append", help="public 1080x1920 JPEG URL to post as a Story (repeatable)")
+    pub.add_argument("--carousel", help="comma-separated public JPEG URLs: posts them as one carousel")
     pub.add_argument("--record", help="file to append each published item to (image, reel, story)")
     pub.add_argument("--caption-file", default="out/caption.txt")
     pub.set_defaults(func=cmd_publish)

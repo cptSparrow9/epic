@@ -137,7 +137,7 @@ jobs:
             fi
 
             # Upload; sets raw_url, view_url, video_url, video_view_url.
-            raw_url=""; view_url=""; video_url=""; video_view_url=""; story_url=""
+            raw_url=""; view_url=""; video_url=""; video_view_url=""; story_url=""; story2_url=""; carousel_urls=""
             if ! urls=$(scripts/upload_media.sh "$stamp" "$out" "$MODE"); then
               echo "::error::$t: upload failed"; failed="$failed $t"; echo "::endgroup::"; continue
             fi
@@ -150,7 +150,12 @@ jobs:
                 if [ -n "$video_view_url" ]; then echo "▶️ **Reel video:** $video_view_url"; echo; fi
                 echo "![post]($view_url)"
                 echo
+                if [ -n "$carousel_urls" ]; then
+                  echo "**Carousel:**"; echo
+                  for u in ${carousel_urls//,/ }; do echo "<img src=\"$u\" width=\"216\">"; done; echo
+                fi
                 if [ -n "$story_url" ]; then echo "**Story:**"; echo; echo "<img src=\"$story_url\" width=\"270\">"; echo; fi
+                if [ -n "$story2_url" ]; then echo "**Story 2:**"; echo; echo "<img src=\"$story2_url\" width=\"270\">"; echo; fi
                 echo "**Caption**"
                 echo
                 echo '```'
@@ -166,7 +171,9 @@ jobs:
               fi
             else
               # POST_FORMAT: reel (default; posts the image only if the Reel fails), both (image + Reel) or image.
-              if [ "$POST_FORMAT" = "both" ] && [ -n "$video_url" ]; then
+              if [ -n "$carousel_urls" ]; then
+                args=(--carousel "$carousel_urls")
+              elif [ "$POST_FORMAT" = "both" ] && [ -n "$video_url" ]; then
                 args=(--both --video-url "$video_url" --image-url "$raw_url")
               elif [ "$POST_FORMAT" = "reel" ] && [ -n "$video_url" ]; then
                 args=(--video-url "$video_url" --image-url "$raw_url")
@@ -174,7 +181,10 @@ jobs:
                 args=(--image-url "$raw_url")
               fi
               # STORIES: true (default) also shares a vertical summary to the Story.
-              if [ "$STORIES" != "false" ] && [ -n "$story_url" ]; then args+=(--story-url "$story_url"); fi
+              if [ "$STORIES" != "false" ]; then
+                if [ -n "$story_url" ]; then args+=(--story-url "$story_url"); fi
+                if [ -n "$story2_url" ]; then args+=(--story-url "$story2_url"); fi
+              fi
               rec="$out/published.txt"; : > "$rec"
               python -m marketpost publish "${args[@]}" --caption-file "$out/caption.txt" --record "$rec" || failed="$failed $t"
               # Anything published counts as done for today, so a rerun never duplicates it.

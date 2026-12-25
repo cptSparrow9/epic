@@ -5,8 +5,9 @@ headline shown is from a trusted outlet and is *about* Musk or one of his compan
 (the name near the start, not a passing mention). Adds today's Tesla move and any other
 followed stocks the headlines name. At most one post a day, each story once.
 
-It covers companies and products; people other than Musk appear only when the news
-itself names them (e.g. the engineers credited for a Grok launch).
+Also covers news about Lauren Tan's work at xAI / SpaceXAI (Grok Bot): published coverage
+only (no social media), and only when the story also names Grok, xAI, SpaceX(AI), Musk or
+Cursor, so that other people with the same name are never picked up.
 """
 from __future__ import annotations
 
@@ -26,6 +27,11 @@ from .burry import _mentioned, _tiles, _uid
 
 SUBJECTS = (r"\bmusk\b", r"\belon\b", r"\btesla\b", r"\bspacex\b", r"\bspacexai\b", r"\bxai\b", r"\bgrok\b",
             r"\bstarlink\b", r"\bneuralink\b", r"\boptimus\b", r"\brobotaxi\b", r"\bcybercab\b")
+# "Lauren Tan" counts only next to one of these words (common name: avoid mix-ups).
+TAN = r"\blauren tan\b"
+TAN_CONTEXT = r"\b(grok|xai|spacexai|spacex|musk|cursor|poteto)\b"
+GNEWS = "https://news.google.com/rss/search?q=%22Lauren+Tan%22+(Grok+OR+xAI+OR+SpaceXAI)&hl=en-US&gl=US&ceid=US:en"
+
 FEEDS = (
     "https://feeds.finance.yahoo.com/rss/2.0/headline?s=TSLA&region=US&lang=en-US",
     "https://www.cnbc.com/id/19854910/device/rss/rss.html",
@@ -36,17 +42,23 @@ FEEDS = (
 )
 
 
+def _is_tan(text: str) -> bool:
+    low = text.lower()
+    return bool(re.search(TAN, low) and re.search(TAN_CONTEXT, low))
+
+
 def _about(title: str) -> bool:
     """The subject appears early in the headline (it's what the story is about)."""
     low = title.lower()
-    hits = [m.start() for p in SUBJECTS for m in [re.search(p, low)] if m]
+    pats = SUBJECTS + ((TAN,) if _is_tan(title) else ())
+    hits = [m.start() for p in pats for m in [re.search(p, low)] if m]
     return bool(hits) and min(hits) <= 30
 
 
 def _items(hours: float = 24) -> list[Item]:
     now = _time.time()
     out, seen = [], set()
-    for url in FEEDS:
+    for url in FEEDS + (GNEWS,):
         try:
             f = feedparser.parse(requests.get(url, headers=HEADERS, timeout=15).content)
         except Exception as exc:
@@ -55,16 +67,25 @@ def _items(hours: float = 24) -> list[Item]:
         for e in f.entries:
             title = news._clean(e.get("title", ""))
             parsed = e.get("published_parsed") or e.get("updated_parsed")
+            link = e.get("link", "")
+            domain = _domain(link)
+            if url == GNEWS:
+                # Google News: the outlet is in <source>; titles end in " - Outlet".
+                src = e.get("source") or {}
+                domain = _domain(src.get("href", "")) or domain
+                title = re.sub(r"\s+-\s+[^-]+$", "", title)
             if not title or not parsed or title in seen:
                 continue
             ts = calendar.timegm(parsed)
             low = title.lower()
-            if now - ts > hours * 3600 or not any(re.search(p, low) for p in SUBJECTS):
+            context = f"{title} {news._clean(e.get('description', ''))}"
+            relevant = any(re.search(p, low) for p in SUBJECTS) or _is_tan(context)
+            if now - ts > hours * 3600 or not relevant:
                 continue
             if any(re.search(p, low) for p in news.BLOCK_PATTERNS):
                 continue
             seen.add(title)
-            out.append(Item(title, _domain(e.get("link", "")), e.get("link", ""), ts))
+            out.append(Item(title, domain, link, ts))
     return sorted(out, key=lambda it: (it.trusted and _about(it.title), _about(it.title), it.trusted, it.published),
                   reverse=True)
 
@@ -105,7 +126,9 @@ def caption(st: MacroStory) -> str:
         parts += ["", f"📊 Prices (as of {st.as_of:%b %-d, %-I:%M %p} ET): " + " · ".join(bits)]
     low = " ".join(it.title.lower() for it in st.items[:3])
     tags = "#elonmusk #tesla"
-    if "grok" in low or "xai" in low:
+    if "lauren tan" in low:
+        tags = "#grok #xai"
+    elif "grok" in low or "xai" in low:
         tags = "#elonmusk #grok #xai"
     elif "spacex" in low or "starlink" in low:
         tags = "#elonmusk #spacex"

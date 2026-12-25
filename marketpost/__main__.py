@@ -27,7 +27,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from . import caption, config, image, instagram, market, news, reel, story, themes
+from . import caption, config, image, instagram, market, news, reel, story, themes, voice
 
 
 def _github_output(**values) -> None:
@@ -164,15 +164,23 @@ def cmd_build(args) -> int:
 
         sectors.heatmap_story(quotes, today, out / "story2.jpg")   # second Story: every sector today
     reel.story_image(shown, top, today, out / "story.jpg", period, theme, quotes)
+    voiced = not args.no_reel and voice.should_voice(theme.key, today)
     if not args.no_reel:
-        print("Rendering the Reel video…")
-        reel.render(shown, top, today, out / "reel.mp4", period, theme, quotes)
+        print("Rendering the Reel video" + (" with AI voiceover…" if voiced else "…"))
+        script = None
+        if voiced:
+            h = story.hook(shown, period, theme, quotes)
+            script = voice.script_for_theme(h, shown, theme, period)
+        reel.render(shown, top, today, out / "reel.mp4", period, theme, quotes, voice_script=script)
     text = caption.build(shown, quotes, top, today, period, theme, assets)
+    if voiced:
+        text = voice.disclose(text)
     (out / "caption.txt").write_text(text)
     meta = {
         "theme": theme.key,
         "date": today.isoformat(),
         "period": period.key,
+        "voiced": voiced,
         "stamp": stamp,
         "stocks": [{"symbol": q.symbol, "name": q.name, "close": q.close, "pct": round(q.pct, 3),
                     "as_of": q.as_of.isoformat()} for q in shown],

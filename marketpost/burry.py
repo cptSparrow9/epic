@@ -239,7 +239,9 @@ def build(out: Path, now: datetime | None = None, existing: str = "", no_reel: b
     meta = _write_outputs(out, scene, caption(st), uid, now,
                           {"source": st.lead.domain, "link": st.lead.link,
                            "headlines": [{"title": i.title, "source": i.source, "link": i.link} for i in st.items[:5]]},
-                          no_reel)
+                          no_reel, theme_key="burry",
+                          voice_script=__import__("marketpost.voice", fromlist=["x"]).script_for_headline(
+                              "Burry Watch", st.lead.title))
     meta["theme"] = "burry"
     meta["stamp"] = meta["stamp"].replace("-breaking-", "-burry-")
     (out / "meta.json").write_text(json.dumps(meta, indent=2))

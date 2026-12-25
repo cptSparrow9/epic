@@ -114,7 +114,11 @@ def build(days: int = 7, followers_file: Path | None = None) -> tuple[str, str]:
     out += [summary, ""]
 
     by_theme, by_format, by_day = defaultdict(list), defaultdict(list), defaultdict(list)
+    by_voice = defaultdict(list)
     for m in media:
+        if m.get("media_product_type") == "REELS":
+            voiced = "Narrated by an AI voice" in (m.get("caption") or "")
+            by_voice["AI voice" if voiced else "No voice"].append(m)
         by_theme[THEME_NAMES[_theme_of(m.get("caption", ""))]].append(m)
         by_format[_format_of(m)].append(m)
         by_day[WEEKDAYS[datetime.fromtimestamp(m["ts"], config.TZ).weekday()]].append(m)
@@ -135,11 +139,19 @@ def build(days: int = 7, followers_file: Path | None = None) -> tuple[str, str]:
     days_ranked = sorted(((k, _avg(v, metric)) for k, v in by_day.items() if len(v) >= 2), key=lambda x: -x[1])
     if len(days_ranked) >= 2 and days_ranked[0][1] > 0:
         tips.append(f"Best day: **{days_ranked[0][0]}**.")
+    if len(by_voice.get("AI voice", [])) >= 2 and len(by_voice.get("No voice", [])) >= 2:
+        v, nv = _avg(by_voice["AI voice"], metric), _avg(by_voice["No voice"], metric)
+        if v and nv:
+            better, ratio = ("voiced Reels", v / nv) if v >= nv else ("silent Reels", nv / v)
+            tips.append(f"Voice test: **{better}** got {ratio:.1f}× the {metric_name} "
+                        f"({len(by_voice['AI voice'])} voiced vs {len(by_voice['No voice'])} silent).")
     if tips:
         out += ["### Takeaways", ""] + [f"- {t}" for t in tips] + [""]
 
     out += ["### By theme", ""] + _table(by_theme, has_insights) + [""]
     out += ["### Image vs Reel", ""] + _table(by_format, has_insights) + [""]
+    if by_voice:
+        out += ["### AI voice vs no voice (Reels)", ""] + _table(by_voice, has_insights, order=["AI voice", "No voice"]) + [""]
     out += ["### By day", ""] + _table(by_day, has_insights, order=WEEKDAYS) + [""]
 
     top = sorted(media, key=_score, reverse=True)[:3]

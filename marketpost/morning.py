@@ -339,15 +339,24 @@ def build(out: Path, now: datetime | None = None, no_reel: bool = False) -> dict
 
     out.mkdir(parents=True, exist_ok=True)
     scene = MorningScene(tiles, movers, headlines, as_of)
+    from . import voice
+    voiced = not no_reel and voice.should_voice("morning", now.astimezone(config.TZ).date())
     if not no_reel:
-        print("Rendering the Reel video…")
-        encode(scene.frame, out / "reel.mp4",
-               lambda wav: _sound(wav, len(movers), bool(headlines), row_start=ROWS_T, row_gap=ROW_GAP,
-                                  headline_t=NEWS_T, outro_t=OUTRO_T))
+        print("Rendering the Reel video" + (" with AI voiceover…" if voiced else "…"))
+        cues = lambda wav, dur=9.0: _sound(wav, len(movers), bool(headlines), row_start=ROWS_T,  # noqa: E731
+                                           row_gap=ROW_GAP, headline_t=NEWS_T, outro_t=OUTRO_T,
+                                           duration=dur, scale=dur / 9.0)
+        if voiced:
+            voice.render(scene.frame, out / "reel.mp4", cues,
+                         voice.script_for_morning(scene.subject, scene.lead_pct, movers), 9.0, OUTRO_T)
+        else:
+            encode(scene.frame, out / "reel.mp4", cues)
     _story(scene, out / "story.jpg")
     # Square image: only posted if the Reel fails.
     image.render(movers, pool, headlines[0] if headlines else None, as_of.date(), out / "post.jpg", PRE, MORNING)
     text = build_caption(tiles, movers, headlines, as_of)
+    if voiced:
+        text = voice.disclose(text)
     (out / "caption.txt").write_text(text)
     local = now.astimezone(config.TZ)
     meta = {

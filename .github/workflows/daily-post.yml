@@ -79,6 +79,13 @@ jobs:
         if: steps.due.outputs.themes != ''
         run: pip install -r requirements.txt
 
+      - name: Cache the AI voice model
+        if: steps.due.outputs.themes != ''
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/marketpost/voices
+          key: voice-${{ vars.VOICE_MODEL || 'en_US-lessac-medium' }}
+
       - name: Choose draft or publish
         if: steps.due.outputs.themes != ''
         id: mode
@@ -108,6 +115,8 @@ jobs:
           IG_API_HOST: ${{ vars.IG_API_HOST }}
           IG_API_VERSION: ${{ vars.IG_API_VERSION }}
           BRAND_HANDLE: ${{ vars.BRAND_HANDLE }}
+          VOICE: ${{ vars.VOICE || 'ab' }}
+          VOICE_MODEL: ${{ vars.VOICE_MODEL }}
           SEC_USER_AGENT: ${{ vars.SEC_USER_AGENT }}
           MAX_STOCKS: ${{ vars.MAX_STOCKS }}
           WATCHLIST: ${{ vars.WATCHLIST }}

@@ -304,10 +304,14 @@ class Scene:
 # ---------- sound ----------
 
 def _sound(path: Path, n_rows: int, has_headline: bool, row_start: float = ROW_START,
-           row_gap: float = ROW_GAP_T, headline_t: float = HEADLINE_T, outro_t: float = OUTRO_T) -> None:
+           row_gap: float = ROW_GAP_T, headline_t: float = HEADLINE_T, outro_t: float = OUTRO_T,
+           duration: float = DURATION, scale: float = 1.0) -> None:
+    """scale stretches every cue time (for voiced Reels, which run longer)."""
+    row_start, row_gap, headline_t, outro_t = (row_start * scale, row_gap * scale, headline_t * scale,
+                                               outro_t * scale)
     """Soft plucks on each step, rising through a pentatonic scale."""
     sr = 44100
-    n = int(sr * DURATION)
+    n = int(sr * duration)
     out = np.zeros(n, dtype=np.float32)
     notes = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.5]  # C5 D5 E5 G5 A5 C6 D6 E6
 
@@ -351,8 +355,15 @@ def _sound(path: Path, n_rows: int, has_headline: bool, row_start: float = ROW_S
 # ---------- encode ----------
 
 def render(quotes: list[Quote], headline: Headline | None, day: date, out: Path,
-           period: Period = DAY, theme: Theme = AI, universe: list[Quote] | None = None) -> Path:
+           period: Period = DAY, theme: Theme = AI, universe: list[Quote] | None = None,
+           voice_script: str | None = None) -> Path:
     scene = Scene(quotes, headline, day, period, theme, universe)
+    if voice_script:
+        from . import voice
+        return voice.render(scene.frame, out,
+                            lambda wav, dur: _sound(wav, len(quotes), headline is not None, duration=dur,
+                                                    scale=dur / DURATION),
+                            voice_script, DURATION, OUTRO_T)
     return encode(scene.frame, out, lambda wav: _sound(wav, len(quotes), headline is not None))
 
 

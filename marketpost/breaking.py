@@ -367,9 +367,11 @@ def build(out: Path, now: datetime | None = None, existing: str = "", no_reel: b
     ms = find_macro(now, existing)
     if ms:
         print(f"Breaking ({ms.label}): {ms.lead.source}: {ms.lead.title}")
+        from . import voice
         return _write_outputs(out, MacroScene(ms), build_macro_caption(ms), ms.key, now,
                               {"topic": ms.key, "headlines": [{"title": i.title, "source": i.source, "link": i.link}
-                                                              for i in ms.items[:5]]}, no_reel)
+                                                              for i in ms.items[:5]]}, no_reel,
+                              voice_script=voice.script_for_headline("Breaking news", ms.lead.title))
 
     local = now.astimezone(config.TZ)
     minute = local.hour * 60 + local.minute
@@ -384,7 +386,11 @@ def build(out: Path, now: datetime | None = None, existing: str = "", no_reel: b
     meta = _write_outputs(out, BreakingScene(st), build_caption(st), st.asset.ticker, now,
                           {"ticker": st.asset.ticker, "pct": round(st.quote.pct, 3),
                            "headlines": [{"title": i.title, "source": i.source, "link": i.link} for i in st.items[:5]]},
-                          no_reel, square=False)
+                          no_reel, square=False,
+                          voice_script=__import__("marketpost.voice", fromlist=["x"]).script_for_headline(
+                              "Breaking", st.lead.title,
+                              f"{st.asset.name} is {'up' if st.quote.pct >= 0 else 'down'} "
+                              f"{abs(st.quote.pct):.1f} percent {'in 24 hours' if st.theme.crypto else 'today'}."))
     headline = news.Headline(st.lead.title, st.lead.source, st.lead.link, st.lead.published)
     image.render([st.quote], [st.quote], headline, now.date(), out / "post.jpg", NOW_PERIOD, BREAKING)
     return meta
@@ -640,12 +646,21 @@ def _square_from(img: Image.Image, out: Path, color) -> None:
 
 
 def _write_outputs(out: Path, scene, caption_text: str, stamp_key: str, now: datetime, extra: dict,
-                   no_reel: bool, square: bool = True) -> dict:
+                   no_reel: bool, square: bool = True, theme_key: str = "breaking", voice_script: str = "") -> dict:
+    from . import voice
+
     out.mkdir(parents=True, exist_ok=True)
+    voiced = not no_reel and bool(voice_script) and voice.should_voice(theme_key, now.astimezone(config.TZ).date())
     if not no_reel:
-        print("Rendering the Reel video…")
-        encode(scene.frame, out / "reel.mp4", lambda wav: _sound(wav, 2, True, row_start=0.6, row_gap=1.0,
-                                                                    headline_t=2.4, outro_t=6.6))
+        print("Rendering the Reel video" + (" with AI voiceover…" if voiced else "…"))
+        cues = lambda wav, dur=9.0: _sound(wav, 2, True, row_start=0.6, row_gap=1.0, headline_t=2.4,  # noqa: E731
+                                           outro_t=6.6, duration=dur, scale=dur / 9.0)
+        if voiced:
+            voice.render(scene.frame, out / "reel.mp4", cues, voice_script, 9.0, 6.6)
+        else:
+            encode(scene.frame, out / "reel.mp4", cues)
+    if voiced:
+        caption_text = voice.disclose(caption_text)
     img = scene.frame(5.0).convert("RGBA")
     layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
@@ -661,7 +676,7 @@ def _write_outputs(out: Path, scene, caption_text: str, stamp_key: str, now: dat
         _square_from(story_img, out / "post.jpg", scene.color)
     (out / "caption.txt").write_text(caption_text)
     local = now.astimezone(config.TZ)
-    meta = {"theme": "breaking", "date": local.date().isoformat(),
+    meta = {"theme": "breaking", "date": local.date().isoformat(), "voiced": voiced,
             "stamp": f"{local.date().isoformat()}-breaking-{stamp_key}-{local:%H%M}", **extra}
     (out / "meta.json").write_text(json.dumps(meta, indent=2))
     print(f"\nWrote {out}\n\n{caption_text}")

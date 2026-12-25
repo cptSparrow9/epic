@@ -37,10 +37,12 @@ Each post shows the **5 biggest moves**, up or down:
 For each post, GitHub Actions:
 1. **Prices** from Yahoo Finance, and the top **headline** for the theme from free RSS feeds (CNBC, WSJ, TechCrunch, The Verge, The Globe and Mail, Financial Post, CBC, Cointelegraph, Decrypt), preferring stories about the assets shown.
 2. **Image**: a 1080×1080 JPEG with a big hook line built from the biggest move (e.g. "Anthropic soars ▲12.8% as AI stocks rally"), an up/down tally, a scoreboard with bars, the headline and the sources. On quiet days the hook leads with the pattern instead ("9 of 14 bank stocks rise", with the average move as the big number); dead-quiet days are skipped rather than posting a dull update. The background glows green on up days and red on down days. Verbs scale with the move and with how much the theme usually moves, so the wording stays accurate.
-3. **Reel**: a 9-second vertical video (1080×1920). The hook is on screen from the very first frame (people decide in under a second), then the bars grow one by one, the headline appears, and a "Follow" end card closes it, with soft sound cues. Short Reels get watched to the end and replayed more.
+3. **Reel**: a vertical video (1080×1920), 9 s, or 10–14 s when narrated. The hook is on screen from the very first frame (people decide in under a second), then the bars grow one by one, the headline appears, and a "Follow" end card closes it, with soft sound cues. Short Reels get watched to the end and replayed more.
 4. **Caption**: the hook first (it shows in the feed), each asset with 🟢/🔴, the headline, a question about that post's story (e.g. "Did you see Anthropic's 27.5% move this week coming?"), then 5 hashtags: 2 for the theme plus the 3 biggest movers. It gives no buy or sell advice, and headlines that read like advice are filtered out.
 5. **Story**: a vertical summary (the finished scoreboard, plus "Today's Reel is on @yourhandle") shared to your Story, which keeps you at the top of followers' feeds.
 6. **Post**: in **draft mode** (the default) it opens a GitHub issue per post so you can review it. Once auto-posting is on, it publishes to Instagram through Meta's official API.
+
+**AI voiceover (A/B test):** about half of the Reels are narrated by a free, open-source AI voice ([Piper](https://github.com/rhasspy/piper), voice "Lessac", downloaded and cached by the workflow), with big on-screen captions in sync. The script is written from the post's data, e.g. "Anthropic jumps 14.2 percent this week as most AI stocks climb. NuScale up 13 percent, Teradyne down 13.7 percent." Voiced and silent Reels alternate by day and theme; voiced posts say "🎙️ Narrated by an AI voice" in the caption, and the weekly report compares the two groups. Repository variable `VOICE`: `ab` (default), `always` or `never`; `VOICE_MODEL` picks another Piper voice (e.g. `en_US-ryan-high`).
 
 **Every Monday** a second workflow opens a GitHub issue with a **weekly report**: followers and growth, totals, a breakdown by theme, by format (image vs Reel) and by day, the top 3 posts, and plain-language takeaways ("Crypto posts did best…", "Reels got 2.3× the likes…").
 
@@ -141,6 +143,7 @@ To check a token on your Mac, put it in `.env` (copy `.env.example`), then run `
 | `marketpost/trump.py` | Trump Watch: market-related statements, from news coverage |
 | `marketpost/musk.py` | Musk & Grok Watch: news about Musk, Tesla, SpaceX, xAI / Grok |
 | `marketpost/burry.py` | Burry Watch: Scion SEC filings, news coverage, Substack titles |
+| `marketpost/voice.py` | AI voiceover: scripts, Piper speech, captions, A/B split |
 | `marketpost/sectors.py` | Sector groups, the weekly carousel and the daily heatmap Story |
 | `marketpost/breaking.py` | Breaking posts: big intraday moves plus confirmed news (Yahoo per-stock feeds), and Fed / Bank of Canada / tariff news |
 | `marketpost/market.py` | Prices (daily closes; 24-hour for crypto) and picking the biggest moves |

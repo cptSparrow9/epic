@@ -134,6 +134,10 @@ def caption(st: MacroStory) -> str:
         tags = "#elonmusk #grok #xai"
     elif "spacex" in low or "starlink" in low:
         tags = "#elonmusk #spacex"
+    from . import brand
+    badge = brand.person("musk", 10)
+    if badge and badge[1]:
+        parts += ["", f"📷 {badge[1]}"]
     parts += ["", "💬 What's your take on this one?",
               "🔔 Follow for the morning brief, breaking news and the daily wraps.", "",
               "Headlines from the outlets named above; prices from Yahoo Finance. "
@@ -148,7 +152,8 @@ def build(out: Path, now: datetime | None = None, existing: str = "", no_reel: b
         print("Nothing new on Musk / Tesla / SpaceX / xAI / Grok.")
         return None
     print(f"Musk & Grok Watch ({uid}): {st.lead.source}: {st.lead.title}")
-    scene = MacroScene(st, pill="MUSK & GROK WATCH", tiles_title="STOCKS")
+    scene = MacroScene(st, pill="MUSK & GROK WATCH", tiles_title="STOCKS",
+                       person="musk")
     meta = _write_outputs(out, scene, caption(st), uid, now,
                           {"headlines": [{"title": i.title, "source": i.source, "link": i.link} for i in st.items[:5]]},
                           no_reel, theme_key="musk",

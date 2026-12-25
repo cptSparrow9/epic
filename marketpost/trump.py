@@ -147,6 +147,10 @@ def caption(st: MacroStory) -> str:
     low = lead.title.lower()
     tag = "#tariffs" if "tariff" in low else "#fed" if re.search(r"\bfed\b|powell|rates?", low) else \
           "#crypto" if re.search(r"crypto|bitcoin", low) else "#economy"
+    from . import brand
+    badge = brand.person("trump", 10)
+    if badge and badge[1]:
+        parts += ["", f"📷 {badge[1]}"]
     parts += ["", "💬 What's your read on this?",
               "🔔 Follow for breaking market news, the morning brief and the daily wraps.", "",
               "Headlines from the outlets named above; market data from Yahoo Finance. "
@@ -161,7 +165,8 @@ def build(out: Path, now: datetime | None = None, existing: str = "", no_reel: b
         print("Nothing new for Trump Watch.")
         return None
     print(f"Trump Watch ({uid}): {st.lead.source}: {st.lead.title}")
-    scene = MacroScene(st, pill="TRUMP WATCH", tiles_title="MARKETS")
+    scene = MacroScene(st, pill="TRUMP WATCH", tiles_title="MARKETS",
+                       person="trump")
     meta = _write_outputs(out, scene, caption(st), uid, now,
                           {"headlines": [{"title": i.title, "source": i.source, "link": i.link} for i in st.items[:5]]},
                           no_reel, theme_key="trump",

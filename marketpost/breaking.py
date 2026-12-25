@@ -255,9 +255,13 @@ class BreakingScene:
         df = F("SemiBold", 24)
         d.text((W - PAD - d.textlength(when, font=df), y0 + 15), when, font=df, fill=a(TEXT_2, 1))
 
-        # Hook: company and the move.
-        f1, size1 = _fit(d, st.asset.name, "Black", 110, CW)
+        # Hook: company and the move, with its logo card on the right.
+        from . import brand
+        chip = brand.logo_chip(st.asset.ticker, 230, 130, 22)
+        f1, size1 = _fit(d, st.asset.name, "Black", 110, CW - (250 if chip is not None else 0))
         d.text((PAD, 320), st.asset.name, font=f1, fill=a(TEXT, 1))
+        if chip is not None:
+            layer.alpha_composite(chip, (W - PAD - 230, 300))
         y = 320 + size1 * 1.12
         pop = 1 + 0.08 * (1 - prog(t, 0.0, 0.35))
         aw = _arrow(d, PAD + 6, y + 92, 78, st.quote.pct >= 0, a(self.color, 1))
@@ -537,8 +541,11 @@ def find_macro(now: datetime, existing: str) -> MacroStory | None:
 
 
 class MacroScene:
-    def __init__(self, st: MacroStory, pill: str = "", tiles_title: str = "MARKETS NOW"):
+    def __init__(self, st: MacroStory, pill: str = "", tiles_title: str = "MARKETS NOW", person: str = ""):
+        from . import brand
+
         self.st = st
+        self.badge = brand.person(person, 204) if person else None   # (image, credit) or None
         self.pill = pill or f"BREAKING · {st.label.upper()}"
         self.tiles_title = tiles_title
         lead_move = st.tiles[0][2] if st.tiles else 0
@@ -566,10 +573,21 @@ class MacroScene:
         # The headline is the hook: on screen from the first frame.
         y = 310
         size = 74
-        lines = _wrap(d, st.lead.title, F("Black", size), CW, 5)
-        if len(lines) > 3:
-            size = 62
-            lines = _wrap(d, st.lead.title, F("Black", size), CW, 5)
+        text_w = CW - 236 if self.badge else CW          # leave room for the photo badge
+        # Step the size down until the whole headline fits (no "…" if avoidable).
+        for size, max_lines in ((74, 3), (64, 4), (56, 5), (50, 6)):
+            lines = _wrap(d, st.lead.title, F("Black", size), text_w, 99)
+            if len(lines) <= max_lines:
+                break
+        lines = _wrap(d, st.lead.title, F("Black", size), text_w, 6)
+        if self.badge:
+            img, credit = self.badge
+            bx = W - PAD - img.width
+            layer.alpha_composite(img, (int(bx), 300))
+            cf = F("Medium", 15)
+            for i, part in enumerate(_wrap(d, credit.replace(" (public domain)", ""), cf, img.width + 30, 3)):
+                d.text((bx + img.width / 2 - d.textlength(part, font=cf) / 2, 300 + img.height + 8 + 18 * i), part,
+                       font=cf, fill=a(TEXT_3, 1))
         for line in lines:
             d.text((PAD, y), line, font=F("Black", size), fill=a(TEXT, 1))
             y += int(size * 1.15)
@@ -577,6 +595,7 @@ class MacroScene:
         y += 70
 
         # Market reaction tiles.
+        from . import brand
         if st.tiles:
             p = prog(t, 0.6, 0.4)
             _spaced(d, (PAD, y), self.tiles_title, F("Bold", 22), a(VIOLET, p), 3)
@@ -586,7 +605,13 @@ class MacroScene:
                 col = UP if num >= 0 else DOWN
                 d.rounded_rectangle((PAD, y, PAD + CW, y + 84), radius=22, fill=(255, 255, 255, int(16 * pi)),
                                     outline=(255, 255, 255, int(40 * pi)), width=2)
-                d.text((PAD + 24, y + 26), lab.upper(), font=F("Bold", 22), fill=a(TEXT_3, pi))
+                label_x = PAD + 24
+                m = re.search(r"\(([A-Z.\-]+)\)", lab)
+                chip = brand.logo_chip(m.group(1), 112, 58, 14) if m else None
+                if chip is not None and pi > 0.5:
+                    layer.alpha_composite(chip, (PAD + 14, int(y + 13)))
+                    label_x = PAD + 14 + 112 + 18
+                d.text((label_x, y + 26), lab.upper(), font=F("Bold", 22), fill=a(TEXT_3, pi))
                 vf = F("ExtraBold", 34)
                 vw = d.textlength(val, font=vf)
                 _arrow(d, PAD + CW - 24 - vw - 34, y + 42, 22, num >= 0, a(col, pi))

@@ -1,0 +1,429 @@
+{
+ "AMAT": {
+  "company": "Applied Materials",
+  "file": "Applied Materials Logo.svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Applied_Materials_Logo.svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "AMD": {
+  "company": "AMD",
+  "file": "AMD Logo.svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:AMD_Logo.svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "AMZN": {
+  "company": "Amazon",
+  "file": "Amazon 2024.svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Amazon_2024.svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "ANET": {
+  "company": "Arista Networks",
+  "file": "Arista-networks-logo.svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Arista-networks-logo.svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "ANT": {
+  "company": "Anthropic",
+  "file": "Anthropic logo.svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Anthropic_logo.svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "ARM": {
+  "company": "Arm Holdings",
+  "file": "Arm logo 2025.svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Arm_logo_2025.svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "ASML": {
+  "company": "ASML Holding",
+  "file": "ASML Holding N.V. logo.svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:ASML_Holding_N.V._logo.svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "ASTS": {
+  "company": "AST SpaceMobile",
+  "file": "AST SpaceMobile logo.png",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:AST_SpaceMobile_logo.png",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "AVGO": {
+  "company": "Broadcom",
+  "file": "Broadcom logo (2016-present).svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Broadcom_logo_(2016-present).svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "BAC": {
+  "company": "Bank of America",
+  "file": "Bank of America logo.svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Bank_of_America_logo.svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "BMO": {
+  "company": "Bank of Montreal",
+  "file": "BMO Logo.svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:BMO_Logo.svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "BNS": {
+  "company": "Scotiabank",
+  "file": "Scotiabank logo.svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Scotiabank_logo.svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "BWXT": {
+  "company": "BWX Technologies",
+  "file": "BWX Technologies logo.svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:BWX_Technologies_logo.svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "C": {
+  "company": "Citigroup",
+  "file": "Citi logo March 2023.svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Citi_logo_March_2023.svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "CCJ": {
+  "company": "Cameco",
+  "file": "Cameco Logo.svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Cameco_Logo.svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "COHR": {
+  "company": "Coherent, Inc.",
+  "file": "Coherent Inc logo.svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Coherent_Inc_logo.svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "CRM": {
+  "company": "Salesforce",
+  "file": "Salesforce.com logo.svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Salesforce.com_logo.svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "CRWD": {
+  "company": "CrowdStrike",
+  "file": "CrowdStrike logo.svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:CrowdStrike_logo.svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "CSCO": {
+  "company": "Cisco",
+  "file": "Cisco logo blue 2016.svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Cisco_logo_blue_2016.svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "DELL": {
+  "company": "Dell Technologies",
+  "file": "Dell Technologies logo.svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Dell_Technologies_logo.svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "DLR": {
+  "company": "Digital Realty Trust",
+  "file": "Digital Realty TM Brandmark RGB Black.svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Digital_Realty_TM_Brandmark_RGB_Black.svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "EQIX": {
+  "company": "Equinix",
+  "file": "Equinix logo.svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Equinix_logo.svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "FTNT": {
+  "company": "Fortinet",
+  "file": "Fortinet logo.svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Fortinet_logo.svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "GD": {
+  "company": "General Dynamics",
+  "file": "General-Dynamics-Logo.svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:General-Dynamics-Logo.svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "GOOGL": {
+  "company": "Alphabet Inc.",
+  "file": "Alphabet Inc Logo 2015.svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Alphabet_Inc_Logo_2015.svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "GS": {
+  "company": "Goldman Sachs",
+  "file": "Goldman Sachs logo.svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Goldman_Sachs_logo.svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "INTC": {
+  "company": "Intel",
+  "file": "Intel logo 2023.svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Intel_logo_2023.svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "ISRG": {
+  "company": "Intuitive Surgical",
+  "file": "Intuitive Surgical logo.svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Intuitive_Surgical_logo.svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "JPM": {
+  "company": "JPMorgan Chase",
+  "file": "Logo of JPMorganChase 2024.svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Logo_of_JPMorganChase_2024.svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "LMT": {
+  "company": "Lockheed Martin",
+  "file": "Lockheed Martin logo (2011\u20132022).svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Lockheed_Martin_logo_(2011%E2%80%932022).svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "LRCX": {
+  "company": "Lam Research",
+  "file": "Lam-Research-Logo.svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Lam-Research-Logo.svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "META": {
+  "company": "Meta Platforms",
+  "file": "Meta Platforms Inc. logo.svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Meta_Platforms_Inc._logo.svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "MRVL": {
+  "company": "Marvell Technology",
+  "file": "Marvell Logo.svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Marvell_Logo.svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "MS": {
+  "company": "Morgan Stanley",
+  "file": "Morgan Stanley Logo 2024.png",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Morgan_Stanley_Logo_2024.png",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "MSFT": {
+  "company": "Microsoft",
+  "file": "Microsoft logo (2012).svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Microsoft_logo_(2012).svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "MU": {
+  "company": "Micron Technology",
+  "file": "Micron Technology logo 2024.svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Micron_Technology_logo_2024.svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "NET": {
+  "company": "Cloudflare",
+  "file": "Cloudflare Logo.svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Cloudflare_Logo.svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "NOC": {
+  "company": "Northrop Grumman Corporation",
+  "file": "Northrop Grumman logo blue-on-clear 2020.svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Northrop_Grumman_logo_blue-on-clear_2020.svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "NOW": {
+  "company": "ServiceNow",
+  "file": "ServiceNow logo.svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:ServiceNow_logo.svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "ORCL": {
+  "company": "Oracle Corporation",
+  "file": "Oracle logo.svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Oracle_logo.svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "PANW": {
+  "company": "Palo Alto Networks",
+  "file": "PaloAltoNetworks 2020 Logo.svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:PaloAltoNetworks_2020_Logo.svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "PATH": {
+  "company": "UiPath",
+  "file": "UiPath 2025 logo.svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:UiPath_2025_logo.svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "PLTR": {
+  "company": "Palantir Technologies",
+  "file": "Palantir Technologies logo.svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Palantir_Technologies_logo.svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "PNC": {
+  "company": "PNC Financial Services",
+  "file": "PNClogo.svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:PNClogo.svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "QCOM": {
+  "company": "Qualcomm",
+  "file": "Qualcomm-Logo.svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Qualcomm-Logo.svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "RKLB": {
+  "company": "Rocket Lab Corporation",
+  "file": "Rocket Lab logo.svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Rocket_Lab_logo.svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "RTX": {
+  "company": "RTX",
+  "file": "RTX Raytheon Technologies logo.svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:RTX_Raytheon_Technologies_logo.svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "RY": {
+  "company": "Royal Bank of Canada",
+  "file": "RBC logo.jpg",
+  "license": "CC0",
+  "source": "https://commons.wikimedia.org/wiki/File:RBC_logo.jpg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "S": {
+  "company": "SentinelOne",
+  "file": "SentinelOne logo.svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:SentinelOne_logo.svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "SMCI": {
+  "company": "Supermicro",
+  "file": "Super Micro Computer Logo.svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Super_Micro_Computer_Logo.svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "SNDK": {
+  "company": "Q260833",
+  "file": "SanDisk 2024 logo.svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:SanDisk_2024_logo.svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "SNOW": {
+  "company": "Snowflake Inc.",
+  "file": "Snowflake Logo.svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Snowflake_Logo.svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "STX": {
+  "company": "Seagate Technology",
+  "file": "Seagate logo.svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Seagate_logo.svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "TD": {
+  "company": "Toronto-Dominion Bank",
+  "file": "Toronto-Dominion Bank logo.svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Toronto-Dominion_Bank_logo.svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "TER": {
+  "company": "Teradyne",
+  "file": "Teradyne logo 2014.svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Teradyne_logo_2014.svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "TSLA": {
+  "company": "Tesla",
+  "file": "Tesla Motors.svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Tesla_Motors.svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "TSM": {
+  "company": "TSMC",
+  "file": "TSMC wordmark.svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:TSMC_wordmark.svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "USB": {
+  "company": "U.S. Bancorp",
+  "file": "US Bancorp logo 2023 color.svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:US_Bancorp_logo_2023_color.svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "VRT": {
+  "company": "Vertiv",
+  "file": "Vertiv logo.svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Vertiv_logo.svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "WDC": {
+  "company": "Western Digital",
+  "file": "WD Logo.svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:WD_Logo.svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ },
+ "WFC": {
+  "company": "Wells Fargo",
+  "file": "Wells Fargo Logo (2020).svg",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Wells_Fargo_Logo_(2020).svg",
+  "note": "public domain / CC0 on Wikimedia Commons; logos are trademarks of their owners, used to identify the company"
+ }
+}

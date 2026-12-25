@@ -147,3 +147,4 @@ __pycache__/
 *.pyc
 .DS_Store
 voice-samples/
+previews/

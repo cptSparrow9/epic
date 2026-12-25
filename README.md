@@ -44,6 +44,8 @@ For each post, GitHub Actions:
 
 **AI voiceover (A/B test):** about half of the Reels are narrated by a free, open-source AI voice ([Piper](https://github.com/rhasspy/piper), voice "Amy", downloaded and cached by the workflow), with big on-screen captions in sync. The script is written from the post's data, e.g. "Anthropic jumps 14.2 percent this week as most AI stocks climb. NuScale up 13 percent, Teradyne down 13.7 percent." Voiced and silent Reels alternate by day and theme; voiced posts say "🎙️ Narrated by an AI voice" in the caption, and the weekly report compares the two groups. Repository variable `VOICE`: `ab` (default), `always` or `never`; `VOICE_MODEL` picks another Piper voice (e.g. `en_US-ryan-high`).
 
+**Images on big-news posts:** a round photo badge on Musk & Grok Watch and Trump Watch, and company logo cards on breaking stock posts and stock tiles. Only hand-picked files are used, never fetched at run time: logos in `assets/logos/` are official logos from Wikimedia Commons that are public domain or CC0 (`credits.json` records each file; logos identify the company), and photos in `assets/people/` are public-domain U.S. government photos (Musk: U.S. Air Force / Trevor Cokley; Trump: the 2025 official White House portrait), credited on the image and in the caption. `IMAGES=off` turns them off.
+
 **Every Monday** a second workflow opens a GitHub issue with a **weekly report**: followers and growth, totals, a breakdown by theme, by format (image vs Reel) and by day, the top 3 posts, and plain-language takeaways ("Crypto posts did best…", "Reels got 2.3× the likes…").
 
 The workflow runs every 15 minutes; each theme posts once a day, during the 3 hours from its posting hour, so a skipped or late GitHub run doesn't lose the day. A theme counts as done only once something was published (or a draft opened).
@@ -143,6 +145,7 @@ To check a token on your Mac, put it in `.env` (copy `.env.example`), then run `
 | `marketpost/trump.py` | Trump Watch: market-related statements, from news coverage |
 | `marketpost/musk.py` | Musk & Grok Watch: news about Musk, Tesla, SpaceX, xAI / Grok |
 | `marketpost/burry.py` | Burry Watch: Scion SEC filings, news coverage, Substack titles |
+| `marketpost/brand.py` | Curated logos and public-domain photos (assets/logos, assets/people) |
 | `marketpost/voice.py` | AI voiceover: scripts, Piper speech, captions, A/B split |
 | `marketpost/sectors.py` | Sector groups, the weekly carousel and the daily heatmap Story |
 | `marketpost/breaking.py` | Breaking posts: big intraday moves plus confirmed news (Yahoo per-stock feeds), and Fed / Bank of Canada / tariff news |

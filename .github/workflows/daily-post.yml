@@ -122,6 +122,7 @@ jobs:
           BRAND_HANDLE: ${{ vars.BRAND_HANDLE }}
           VOICE: ${{ (inputs.voice && inputs.voice != 'default') && inputs.voice || vars.VOICE || 'ab' }}
           VOICE_MODEL: ${{ vars.VOICE_MODEL }}
+          IMAGES: ${{ vars.IMAGES }}
           SEC_USER_AGENT: ${{ vars.SEC_USER_AGENT }}
           MAX_STOCKS: ${{ vars.MAX_STOCKS }}
           WATCHLIST: ${{ vars.WATCHLIST }}

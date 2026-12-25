@@ -171,7 +171,7 @@ def cmd_build(args) -> int:
         if voiced:
             h = story.hook(shown, period, theme, quotes)
             script = voice.script_for_theme(h, shown, theme, period)
-        reel.render(shown, top, today, out / "reel.mp4", period, theme, quotes, voice_script=script)
+        voiced = reel.render(shown, top, today, out / "reel.mp4", period, theme, quotes, voice_script=script)
     text = caption.build(shown, quotes, top, today, period, theme, assets)
     if voiced:
         text = voice.disclose(text)

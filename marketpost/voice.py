@@ -170,12 +170,18 @@ def draw_caption(img: Image.Image, phrase: str, y: int = 1615) -> Image.Image:
 
 # ---------- render ----------
 
-def render(frame_fn, out: Path, make_sound, script: str, base_duration: float, outro_at: float) -> Path:
-    """A voiced Reel: the scene stretched to fit the narration, captions until the end card."""
+def render(frame_fn, out: Path, make_sound, script: str, base_duration: float, outro_at: float) -> bool:
+    """A voiced Reel: the scene stretched to fit the narration, captions until the end card.
+    Returns True if it was voiced; if speech fails, makes the normal silent Reel instead."""
     from .reel import encode
 
     text = speakable(script)
-    voice, vsr = synth(text)
+    try:
+        voice, vsr = synth(text)
+    except Exception as exc:   # never lose the post over the voice
+        print(f"  ! voiceover failed ({exc}); making the silent Reel instead")
+        encode(frame_fn, out, lambda wav: make_sound(wav, base_duration), base_duration)
+        return False
     vlen = len(voice) / vsr
     duration = float(min(14.0, max(base_duration, vlen + 1.6)))
     stretch = base_duration / duration                  # scene time = real time x stretch
@@ -195,7 +201,8 @@ def render(frame_fn, out: Path, make_sound, script: str, base_duration: float, o
         make_sound(wav, duration)
         mix_into(wav, voice, vsr)
 
-    return encode(frame, out, sound, duration)
+    encode(frame, out, sound, duration)
+    return True
 
 
 # ---------- scripts for each kind of post ----------

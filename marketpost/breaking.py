@@ -656,7 +656,7 @@ def _write_outputs(out: Path, scene, caption_text: str, stamp_key: str, now: dat
         cues = lambda wav, dur=9.0: _sound(wav, 2, True, row_start=0.6, row_gap=1.0, headline_t=2.4,  # noqa: E731
                                            outro_t=6.6, duration=dur, scale=dur / 9.0)
         if voiced:
-            voice.render(scene.frame, out / "reel.mp4", cues, voice_script, 9.0, 6.6)
+            voiced = voice.render(scene.frame, out / "reel.mp4", cues, voice_script, 9.0, 6.6)
         else:
             encode(scene.frame, out / "reel.mp4", cues)
     if voiced:

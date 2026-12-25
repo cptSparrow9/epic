@@ -356,7 +356,8 @@ def _sound(path: Path, n_rows: int, has_headline: bool, row_start: float = ROW_S
 
 def render(quotes: list[Quote], headline: Headline | None, day: date, out: Path,
            period: Period = DAY, theme: Theme = AI, universe: list[Quote] | None = None,
-           voice_script: str | None = None) -> Path:
+           voice_script: str | None = None) -> bool:
+    """Renders the Reel; returns True if it was narrated."""
     scene = Scene(quotes, headline, day, period, theme, universe)
     if voice_script:
         from . import voice
@@ -364,7 +365,8 @@ def render(quotes: list[Quote], headline: Headline | None, day: date, out: Path,
                             lambda wav, dur: _sound(wav, len(quotes), headline is not None, duration=dur,
                                                     scale=dur / DURATION),
                             voice_script, DURATION, OUTRO_T)
-    return encode(scene.frame, out, lambda wav: _sound(wav, len(quotes), headline is not None))
+    encode(scene.frame, out, lambda wav: _sound(wav, len(quotes), headline is not None))
+    return False
 
 
 def encode(frame_fn, out: Path, make_sound, duration: float = DURATION) -> Path:

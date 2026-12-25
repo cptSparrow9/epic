@@ -347,8 +347,8 @@ def build(out: Path, now: datetime | None = None, no_reel: bool = False) -> dict
                                            row_gap=ROW_GAP, headline_t=NEWS_T, outro_t=OUTRO_T,
                                            duration=dur, scale=dur / 9.0)
         if voiced:
-            voice.render(scene.frame, out / "reel.mp4", cues,
-                         voice.script_for_morning(scene.subject, scene.lead_pct, movers), 9.0, OUTRO_T)
+            voiced = voice.render(scene.frame, out / "reel.mp4", cues,
+                                  voice.script_for_morning(scene.subject, scene.lead_pct, movers), 9.0, OUTRO_T)
         else:
             encode(scene.frame, out / "reel.mp4", cues)
     _story(scene, out / "story.jpg")

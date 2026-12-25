@@ -22,7 +22,7 @@ from PIL import Image, ImageDraw
 
 from . import config
 
-VOICE_NAME = os.environ.get("VOICE_MODEL", "en_US-lessac-medium")
+VOICE_NAME = os.environ.get("VOICE_MODEL", "en_US-amy-medium")
 VOICE_URL = ("https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/"
              "{speaker}/{quality}/{name}.{ext}")
 CACHE = Path(os.environ.get("VOICE_CACHE", Path.home() / ".cache" / "marketpost" / "voices"))
@@ -92,8 +92,9 @@ def synth(text: str) -> tuple[np.ndarray, int]:
     model = _model()
     with tempfile.TemporaryDirectory() as tmp:
         wav_path = Path(tmp) / "v.wav"
+        speed = "0.84" if "amy" in VOICE_NAME else "0.92"   # Amy speaks slowly: a little faster
         subprocess.run([sys.executable, "-m", "piper", "-m", str(model), "-f", str(wav_path),
-                        "--length-scale", "0.92", "--sentence-silence", "0.15"],
+                        "--length-scale", speed, "--sentence-silence", "0.12"],
                        input=text.encode(), check=True, capture_output=True)
         with wave.open(str(wav_path)) as w:
             sr = w.getframerate()

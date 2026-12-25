@@ -84,7 +84,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.cache/marketpost/voices
-          key: voice-${{ vars.VOICE_MODEL || 'en_US-lessac-medium' }}
+          key: voice-${{ vars.VOICE_MODEL || 'en_US-amy-medium' }}
 
       - name: Choose draft or publish
         if: steps.due.outputs.themes != ''

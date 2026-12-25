@@ -8,6 +8,12 @@
 
 Facts are shown side by side; the posts never claim the news caused a move.
 
+**Burry Watch** (checked every 15 minutes, 8 am–8 pm; at most 1 a day): Michael Burry's disclosed activity, from public sources only:
+1. a new SEC filing by Scion Asset Management (13F, 13D, 13G) on EDGAR (Scion's last 13F was filed 2025-11-03, after it deregistered; this catches any new one);
+2. news about Burry from at least 2 outlets in the last 24 hours, led by a trusted outlet's headline about him, plus today's move for the stocks named;
+3. a new post on his Substack, *Cassandra Unchained*, about positions ("Another Short Story", the "Portpourri" portfolio review): public title, subtitle and link only. The posts themselves are paid and are not copied.
+Note that 13F filings never show shares sold short. If the SEC ever blocks the requests, set a `SEC_USER_AGENT` repository variable to "your-app-name your-email".
+
 Then three evening themes, each posting **a Reel and a Story** every day (Toronto time):
 
 | Theme | Tracks | Posts from |
@@ -128,6 +134,7 @@ To check a token on your Mac, put it in `.env` (copy `.env.example`), then run `
 |---|---|
 | `marketpost/themes.py` | The themes: assets, labels, hashtags, feeds, posting hours |
 | `marketpost/morning.py` | The morning brief: futures, pre-market movers, top stories, Reel and Story |
+| `marketpost/burry.py` | Burry Watch: Scion SEC filings, news coverage, Substack titles |
 | `marketpost/sectors.py` | Sector groups, the weekly carousel and the daily heatmap Story |
 | `marketpost/breaking.py` | Breaking posts: big intraday moves plus confirmed news (Yahoo per-stock feeds), and Fed / Bank of Canada / tariff news |
 | `marketpost/market.py` | Prices (daily closes; 24-hour for crypto) and picking the biggest moves |
@@ -149,7 +156,7 @@ To check a token on your Mac, put it in `.env` (copy `.env.example`), then run `
 
 - Yahoo Finance data through `yfinance` is free but unofficial. If it changes, the run fails, and GitHub emails you about the failed workflow.
 - GitHub's scheduled runs can start late at busy times; each theme has a 3-hour window, so a late run still posts.
-- The Instagram API allows up to 100 posts per 24 hours; this uses up to 14 (morning brief, up to 3 breaking posts and 3 evening themes, each a Reel + Story).
+- The Instagram API allows up to 100 posts per 24 hours; this uses up to 17 (morning brief, up to 3 breaking posts, 1 Burry Watch and 3 evening themes, each a Reel + Story, plus the heatmap Story).
 - Daily-close posts take today's close from Yahoo's 5-minute bars (its daily bars can lag for hours after the close).
 - Pre-market quotes are thinner and can lag; the morning brief says so and shows the time of the data. Futures use the 4 pm ET price as the previous close, because Yahoo's daily futures bars are unreliable.
 - The `post-images` branch keeps only the last 14 days of media and is rewritten each day, so the repo stays small.

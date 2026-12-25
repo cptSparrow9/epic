@@ -13,7 +13,7 @@ on:
       theme:
         description: "Which theme to post"
         type: choice
-        options: [all, morning, ai, banks, crypto, breaking]
+        options: [all, morning, ai, banks, crypto, breaking, burry]
         default: all
       mode:
         description: "draft = send to me for review, publish = post to Instagram, default = use the DRAFT_MODE variable"
@@ -108,6 +108,7 @@ jobs:
           IG_API_HOST: ${{ vars.IG_API_HOST }}
           IG_API_VERSION: ${{ vars.IG_API_VERSION }}
           BRAND_HANDLE: ${{ vars.BRAND_HANDLE }}
+          SEC_USER_AGENT: ${{ vars.SEC_USER_AGENT }}
           MAX_STOCKS: ${{ vars.MAX_STOCKS }}
           WATCHLIST: ${{ vars.WATCHLIST }}
           WATCHLIST_AI: ${{ vars.WATCHLIST_AI }}

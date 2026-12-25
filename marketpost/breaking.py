@@ -506,8 +506,10 @@ def find_macro(now: datetime, existing: str) -> MacroStory | None:
 
 
 class MacroScene:
-    def __init__(self, st: MacroStory):
+    def __init__(self, st: MacroStory, pill: str = "", tiles_title: str = "MARKETS NOW"):
         self.st = st
+        self.pill = pill or f"BREAKING · {st.label.upper()}"
+        self.tiles_title = tiles_title
         lead_move = st.tiles[0][2] if st.tiles else 0
         self.color = UP if lead_move >= 0 else DOWN
         self.bg = _background(VIOLET if not st.tiles else self.color)
@@ -517,12 +519,14 @@ class MacroScene:
         layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         d = ImageDraw.Draw(layer)
         f = F("Bold", 24)
-        label = f"BREAKING · {st.label.upper()}"
+        label = self.pill
+        pill_col = DOWN if label.startswith("BREAKING") else VIOLET
         lw = sum(d.textlength(ch, font=f) + 3 for ch in label) - 3
         x0, y0 = PAD, 190
-        d.rounded_rectangle((x0, y0, x0 + lw + 76, y0 + 56), radius=28, fill=(*DOWN, 60), outline=(*DOWN, 200), width=2)
+        d.rounded_rectangle((x0, y0, x0 + lw + 76, y0 + 56), radius=28, fill=(*pill_col, 60),
+                            outline=(*pill_col, 200), width=2)
         blink = 1.0 if int(t * 2) % 2 == 0 else 0.35
-        d.ellipse((x0 + 24, y0 + 20, x0 + 40, y0 + 36), fill=a(DOWN, blink))
+        d.ellipse((x0 + 24, y0 + 20, x0 + 40, y0 + 36), fill=a(pill_col, blink))
         _spaced(d, (x0 + 54, y0 + 14), label, f, a(TEXT, 1), 3)
         when = st.as_of.strftime("%b %-d · %-I:%M %p ET").upper()
         df = F("SemiBold", 24)
@@ -544,7 +548,7 @@ class MacroScene:
         # Market reaction tiles.
         if st.tiles:
             p = prog(t, 0.6, 0.4)
-            _spaced(d, (PAD, y), "MARKETS NOW", F("Bold", 22), a(VIOLET, p), 3)
+            _spaced(d, (PAD, y), self.tiles_title, F("Bold", 22), a(VIOLET, p), 3)
             y += 40
             for i, (lab, val, num) in enumerate(st.tiles[:3]):
                 pi = prog(t, 0.6 + 0.15 * i, 0.35)
@@ -572,7 +576,7 @@ class MacroScene:
             d.text((PAD, y + 10), "Also reported by: " + ", ".join(others[:4]), font=F("Medium", 22),
                    fill=a(TEXT_3, prog(t, 2.4, 0.45)))
             y += 50
-        d.text((PAD, y + 16), "Market data: Yahoo Finance · Not financial advice", font=F("Medium", 20),
+        d.text((PAD, y + 16), "Prices: Yahoo Finance · Not financial advice", font=F("Medium", 20),
                fill=a(TEXT_3, prog(t, 2.4, 0.45)))
         img = Image.alpha_composite(self.bg, layer)
         if t >= 6.6:

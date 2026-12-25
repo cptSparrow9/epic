@@ -14,6 +14,8 @@ Facts are shown side by side; the posts never claim the news caused a move.
 3. a new post on his Substack, *Cassandra Unchained*, about positions ("Another Short Story", the "Portpourri" portfolio review): public title, subtitle and link only. The posts themselves are paid and are not copied.
 **Musk & Grok Watch** (checked every 15 minutes, 8 am–8 pm; at most 1 a day): news about Elon Musk and his companies (Tesla, SpaceX, xAI / Grok, Starlink, Optimus, robotaxi), from at least 2 outlets in the last 24 hours, led by a trusted outlet's headline that is about them, with Tesla's move (today's, or the last close when markets are closed) and any other followed stocks named. It also covers news about **Lauren Tan**'s work at xAI / SpaceXAI (Grok Bot): published coverage only (via Google News and the feeds above, no social media), and only when the story also names Grok, xAI, SpaceX(AI), Musk or Cursor, so that other people with the same name aren't picked up. The usual check applies: 2+ outlets and a trusted lead headline.
 
+**Trump Watch** (checked every 15 minutes, 7 am–10 pm; at most 2 a day, 3 hours apart): market-related statements and posts by President Trump, from news coverage (Truth Social blocks automated access). At least 2 outlets in the last 3 hours must report it, led by a trusted outlet's headline that starts with him ("Trump says…", "Trump threatens…"), and it must be about markets: tariffs, trade, China, the Fed and rates, taxes, oil, crypto, AI and chips, or a followed company. Purely political news and opinion pieces are skipped. Tariff and rate *decisions* go to Breaking, so nothing is posted twice; his opinions about rates ("Trump says the Fed should cut") are never mistaken for a Fed decision. Neutral: headline, sources, S&P 500 and Nasdaq futures, plus any stock named.
+
 Note that 13F filings never show shares sold short. If the SEC ever blocks the requests, set a `SEC_USER_AGENT` repository variable to "your-app-name your-email".
 
 Then three evening themes, each posting **a Reel and a Story** every day (Toronto time):
@@ -136,6 +138,7 @@ To check a token on your Mac, put it in `.env` (copy `.env.example`), then run `
 |---|---|
 | `marketpost/themes.py` | The themes: assets, labels, hashtags, feeds, posting hours |
 | `marketpost/morning.py` | The morning brief: futures, pre-market movers, top stories, Reel and Story |
+| `marketpost/trump.py` | Trump Watch: market-related statements, from news coverage |
 | `marketpost/musk.py` | Musk & Grok Watch: news about Musk, Tesla, SpaceX, xAI / Grok |
 | `marketpost/burry.py` | Burry Watch: Scion SEC filings, news coverage, Substack titles |
 | `marketpost/sectors.py` | Sector groups, the weekly carousel and the daily heatmap Story |

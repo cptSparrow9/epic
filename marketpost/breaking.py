@@ -402,6 +402,8 @@ ACTION_WORDS = (r"\b(cuts?|lowers|raises|hikes?|holds|keeps|leaves|pauses|announ
                 r"suspends|delays|unveils|approves|decision|votes|retaliat\w*|expands|ends|takes effect)\b")
 NOT_NEWS = (r"\b(could|may|might|would|expected|expects|likely|preview|ahead of|what to watch|what to expect|"
             r"how|why|will the|odds|bets?|traders see|week ahead)\b")
+# For rate decisions: someone *talking about* rates is not the central bank deciding.
+OPINION = r"\b(says?|said|wants?|urges?|calls? for|demands?|pressures?|slams?|blasts?|criticizes?)\b"
 
 
 def _macro_items(hours: float = 3) -> list[Item]:
@@ -468,6 +470,13 @@ def _market_tiles(now: datetime) -> list:
             last, prev, _ = fut[sym]
             pct = (last / prev - 1) * 100
             tiles.append((label, f"{abs(pct):.2f}%", pct))
+    if not tiles:   # futures closed (holiday): show the indexes' last close instead
+        try:
+            idx = [Asset("^GSPC", "S&P 500"), Asset("^IXIC", "Nasdaq")]
+            for q in market.fetch_quotes(idx, 1):
+                tiles.append((f"{q.name} · {q.as_of:%b %-d} close", f"{abs(q.pct):.2f}%", q.pct))
+        except RuntimeError:
+            pass
     tnx = _session_prices(["^TNX"], now)
     if "^TNX" in tnx:
         last, prev, _ = tnx["^TNX"]
@@ -492,6 +501,8 @@ def find_macro(now: datetime, existing: str) -> MacroStory | None:
                 continue
             if needs_rate and not re.search(RATE_WORDS, low):
                 continue
+            if needs_rate and re.search(OPINION, low):
+                continue   # "Trump says the Fed should cut" is an opinion, not a Fed decision
             if not re.search(ACTION_WORDS, low) or re.search(NOT_NEWS, low):
                 continue
             if any(re.search(p, low) for p in news.BLOCK_PATTERNS):

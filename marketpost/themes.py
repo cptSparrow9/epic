@@ -246,8 +246,15 @@ BURRY = Theme(
     repeatable=True, max_per_day=1,
 )
 
+MUSK = Theme(
+    key="musk", label="Musk & Grok Watch", plural="stocks", adj="Musk", hour=8, currency="$",
+    hashtags="#elonmusk #tesla", assets=(), feeds=(),
+    window=(8 * 60, 20 * 60),   # checked on every run, 8 am-8 pm; at most one post a day
+    repeatable=True, max_per_day=1,
+)
+
 # Scheduled themes. US_BANKS and CA_BANKS stay defined (BANKS combines them).
-THEMES = {t.key: t for t in (MORNING, AI, BANKS, CRYPTO, BREAKING, BURRY)}
+THEMES = {t.key: t for t in (MORNING, AI, BANKS, CRYPTO, BREAKING, BURRY, MUSK)}
 
 
 def assets(theme: Theme) -> list[Asset]:

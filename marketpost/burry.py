@@ -67,11 +67,22 @@ def _tiles(assets: list[themes.Asset], now: datetime) -> list:
         return []
     prices = _session_prices([a.symbol for a in assets], now)
     tiles = []
+    missing = [a for a in assets if a.symbol not in prices]
+    closes = {}
+    if missing:   # market closed today (weekend / holiday): use the last session's move
+        from . import market
+        try:
+            closes = {q.symbol: q for q in market.fetch_quotes(missing, 1)}
+        except RuntimeError:
+            closes = {}
     for a in assets:
         if a.symbol in prices:
             last, prev, _ = prices[a.symbol]
             pct = (last / prev - 1) * 100
             tiles.append((f"{a.name} ({a.ticker})", f"{abs(pct):.2f}%", pct))
+        elif a.symbol in closes:
+            q = closes[a.symbol]
+            tiles.append((f"{a.name} ({a.ticker}) · {q.as_of:%b %-d} close", f"{abs(q.pct):.2f}%", q.pct))
     return tiles
 
 
@@ -206,7 +217,7 @@ def caption(st: MacroStory) -> str:
         parts += ["Reported by: " + ", ".join(st.outlets[:6])]
     if st.tiles:
         bits = [f"{lab}: {'+' if num >= 0 else '−'}{val}" for lab, val, num in st.tiles]
-        parts += ["", f"📊 Today, as of {st.as_of:%-I:%M %p} ET: " + " · ".join(bits)]
+        parts += ["", f"📊 Prices (as of {st.as_of:%b %-d, %-I:%M %p} ET): " + " · ".join(bits)]
     parts += ["", "💬 Do you follow Burry's moves? What's your take?",
               "🔔 Follow for the morning brief, breaking news and the daily wraps.", "",
               "From public sources (SEC filings, news reports, his Substack's public titles). "
@@ -222,7 +233,7 @@ def build(out: Path, now: datetime | None = None, existing: str = "", no_reel: b
         print("Nothing new from Burry.")
         return None
     print(f"Burry Watch ({uid}): {st.lead.source}: {st.lead.title}")
-    scene = MacroScene(st, pill="BURRY WATCH", tiles_title="STOCKS MENTIONED · TODAY")
+    scene = MacroScene(st, pill="BURRY WATCH", tiles_title="STOCKS MENTIONED")
     meta = _write_outputs(out, scene, caption(st), uid, now,
                           {"source": st.lead.domain, "link": st.lead.link,
                            "headlines": [{"title": i.title, "source": i.source, "link": i.link} for i in st.items[:5]]},

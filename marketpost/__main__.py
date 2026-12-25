@@ -1,6 +1,6 @@
 """Command line.
 
-  python -m marketpost build --theme morning|ai|banks|crypto|breaking|burry [--out out]
+  python -m marketpost build --theme morning|ai|banks|crypto|breaking|burry|musk [--out out]
                             [--period auto|day|week|month] [--respect-schedule] [--no-reel]
       Fetch prices and news for a theme; write post.jpg, reel.mp4, caption.txt, meta.json.
 
@@ -69,11 +69,11 @@ def cmd_build(args) -> int:
     theme = themes.THEMES[args.theme]
     assets = themes.assets(theme)
 
-    if theme.key in ("breaking", "burry"):
-        from . import breaking, burry
+    if theme.key in ("breaking", "burry", "musk"):
+        from . import breaking, burry, musk
 
         existing = Path(args.existing).read_text() if args.existing and Path(args.existing).exists() else ""
-        mod = breaking if theme.key == "breaking" else burry
+        mod = {"breaking": breaking, "burry": burry, "musk": musk}[theme.key]
         meta = mod.build(Path(args.out), existing=existing, no_reel=args.no_reel)
         if not meta:
             return _skip(f"nothing new for {theme.key}")

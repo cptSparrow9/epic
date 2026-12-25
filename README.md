@@ -12,6 +12,8 @@ Facts are shown side by side; the posts never claim the news caused a move.
 1. a new SEC filing by Scion Asset Management (13F, 13D, 13G) on EDGAR (Scion's last 13F was filed 2025-11-03, after it deregistered; this catches any new one);
 2. news about Burry from at least 2 outlets in the last 24 hours, led by a trusted outlet's headline about him, plus today's move for the stocks named;
 3. a new post on his Substack, *Cassandra Unchained*, about positions ("Another Short Story", the "Portpourri" portfolio review): public title, subtitle and link only. The posts themselves are paid and are not copied.
+**Musk & Grok Watch** (checked every 15 minutes, 8 am–8 pm; at most 1 a day): news about Elon Musk and his companies (Tesla, SpaceX, xAI / Grok, Starlink, Optimus, robotaxi), from at least 2 outlets in the last 24 hours, led by a trusted outlet's headline that is about them, with Tesla's move (today's, or the last close when markets are closed) and any other followed stocks named. It covers companies and products; other people appear only when the news itself names them.
+
 Note that 13F filings never show shares sold short. If the SEC ever blocks the requests, set a `SEC_USER_AGENT` repository variable to "your-app-name your-email".
 
 Then three evening themes, each posting **a Reel and a Story** every day (Toronto time):
@@ -134,6 +136,7 @@ To check a token on your Mac, put it in `.env` (copy `.env.example`), then run `
 |---|---|
 | `marketpost/themes.py` | The themes: assets, labels, hashtags, feeds, posting hours |
 | `marketpost/morning.py` | The morning brief: futures, pre-market movers, top stories, Reel and Story |
+| `marketpost/musk.py` | Musk & Grok Watch: news about Musk, Tesla, SpaceX, xAI / Grok |
 | `marketpost/burry.py` | Burry Watch: Scion SEC filings, news coverage, Substack titles |
 | `marketpost/sectors.py` | Sector groups, the weekly carousel and the daily heatmap Story |
 | `marketpost/breaking.py` | Breaking posts: big intraday moves plus confirmed news (Yahoo per-stock feeds), and Fed / Bank of Canada / tariff news |

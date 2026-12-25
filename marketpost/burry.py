@@ -33,7 +33,7 @@ SUBSTACK_FEED = "https://michaeljburry.substack.com/feed"
 SUBSTACK_NAME = "Cassandra Unchained"
 FILING_FORMS = ("13F-HR", "13F-HR/A", "SC 13D", "SC 13G", "SC 13D/A", "SC 13G/A", "13D", "13G")
 POSITION_WORDS = r"\b(portpourri|short|shorts|shorting|puts?|calls?|positions?|portfolio|stake|bet|bets|buys?|bought|sells?|sold|covers?|covered|own|owns)\b"
-SEC_UA = os.environ.get("SEC_USER_AGENT", "marketpost-bot/1.0 admin@example.com")
+SEC_UA = os.environ.get("SEC_USER_AGENT") or "marketpost-bot/1.0 admin@example.com"
 
 
 def _all_assets() -> list[themes.Asset]:

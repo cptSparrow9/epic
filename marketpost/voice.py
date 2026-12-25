@@ -22,10 +22,10 @@ from PIL import Image, ImageDraw
 
 from . import config
 
-VOICE_NAME = os.environ.get("VOICE_MODEL", "en_US-amy-medium")
+VOICE_NAME = os.environ.get("VOICE_MODEL") or "en_US-amy-medium"   # "or": GitHub passes unset variables as ""
 VOICE_URL = ("https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/"
              "{speaker}/{quality}/{name}.{ext}")
-CACHE = Path(os.environ.get("VOICE_CACHE", Path.home() / ".cache" / "marketpost" / "voices"))
+CACHE = Path(os.environ.get("VOICE_CACHE") or Path.home() / ".cache" / "marketpost" / "voices")
 DISCLOSURE = "🎙️ Narrated by an AI voice."
 THEME_ORDER = ["morning", "ai", "banks", "crypto", "breaking", "burry", "musk", "trump"]
 
@@ -33,7 +33,7 @@ THEME_ORDER = ["morning", "ai", "banks", "crypto", "breaking", "burry", "musk", 
 # ---------- A/B ----------
 
 def should_voice(theme_key: str, day: date) -> bool:
-    mode = os.environ.get("VOICE", "ab").strip().lower()
+    mode = (os.environ.get("VOICE") or "ab").strip().lower()
     if mode in ("always", "on", "true"):
         return True
     if mode in ("never", "off", "false"):

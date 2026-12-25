@@ -29,6 +29,11 @@ on:
         description: "Post even if that theme already posted today"
         type: boolean
         default: false
+      voice:
+        description: "AI voiceover for this run: default = the VOICE variable (A/B test), always or never"
+        type: choice
+        options: [default, always, never]
+        default: default
       scheduled:
         description: "Timer run (used by the external timer): follow the posting windows instead of posting now"
         type: boolean
@@ -115,7 +120,7 @@ jobs:
           IG_API_HOST: ${{ vars.IG_API_HOST }}
           IG_API_VERSION: ${{ vars.IG_API_VERSION }}
           BRAND_HANDLE: ${{ vars.BRAND_HANDLE }}
-          VOICE: ${{ vars.VOICE || 'ab' }}
+          VOICE: ${{ (inputs.voice && inputs.voice != 'default') && inputs.voice || vars.VOICE || 'ab' }}
           VOICE_MODEL: ${{ vars.VOICE_MODEL }}
           SEC_USER_AGENT: ${{ vars.SEC_USER_AGENT }}
           MAX_STOCKS: ${{ vars.MAX_STOCKS }}

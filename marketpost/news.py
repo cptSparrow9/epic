@@ -28,6 +28,32 @@ BLOCK_PATTERNS = [
     r"\bdeals?\b", r"\bsale\b", r"\bcoupon",
 ]
 
+# Headlines that look like news but aren't: analyst opinions and tips, automated stock
+# reports, and press releases. Never used as the lead of a breaking or "watch" post.
+FILLER_PATTERNS = [
+    r"\btoo cheap\b", r"\bcheap\b", r"\bundervalued\b", r"\bovervalued\b", r"\bbargain\b", r"\bprice target\b",
+    r"\btop pick\b", r"\bhere['’]s why\b", r"\bhere is why\b", r"\bwhat you need to know\b", r"\bsome information\b",
+    r"\b(more|less) than (the )?market\b", r"\b(outpaces|lags|trails|beats) (the )?(market|s&p|stock market)\b",
+    r"\bis it time\b", r"\bstock (sinks|rises|falls|jumps) as market\b", r"\bwhy .* stock\b", r"\bshould you\b",
+    r"\b(strong|zacks) (buy|sell)\b", r"\bin focus\b", r"\bkey takeaways\b", r"\btrending stock\b", r"\bmust-know\b",
+    r"\bhow to\b", r"\bthings to know\b", r"\bdeep dive\b", r"\banalyst (says|thinks|believes)\b",
+]
+PRESS_RELEASE_DOMAINS = ("businesswire.com", "prnewswire.com", "globenewswire.com", "accesswire.com", "newsfilecorp.com",
+                         "einpresswire.com", "zacks.com")
+
+
+def is_filler(title: str, domain: str = "") -> bool:
+    """Opinion, tips, automated reports or a press release rather than news."""
+    low = title.lower()
+    if any(re.search(p, low) for p in FILLER_PATTERNS):
+        return True
+    if domain and any(domain == d or domain.endswith("." + d) for d in PRESS_RELEASE_DOMAINS):
+        return True
+    # Press-release style: an ALL-CAPS opener such as "MISSION SUCCESS: ..."
+    head = title.split(":")[0]
+    return ":" in title and len(head) >= 6 and head.isupper()
+
+
 HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; marketpost/1.0)"}
 
 

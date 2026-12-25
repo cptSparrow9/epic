@@ -135,6 +135,8 @@ def _news(hours: float = 24) -> list[Item]:
                 continue
             if any(re.search(p, low) for p in news.BLOCK_PATTERNS):
                 continue
+            if news.is_filler(title, _domain(e.get("link", ""))):
+                continue
             seen.add(title)
             items.append(Item(title, _domain(e.get("link", "")), e.get("link", ""), ts))
     return sorted(items, key=lambda it: (it.trusted, 0 <= it.title.lower().find("burry") <= 25, it.published),

@@ -7,7 +7,9 @@ Rules (all must hold):
   - at least 2 different outlets published about the company in the last 18 hours,
     and the headline we show comes from a trusted outlet;
   - at most MAX_PER_DAY breaking posts a day, and one per company per day;
-  - market hours only (9:45 am-4:30 pm): after that the evening wraps cover the day.
+  - 10:00 am-4:30 pm only (not the noisy first 30 minutes; after that the evening wraps
+    cover the day), at least 2 hours between breaking posts, 3+ outlets for stock stories,
+    and no opinion, tips, automated reports or press releases as the lead.
 
 It states facts side by side (the move, the headlines, the sources) and never
 claims the news caused the move.
@@ -37,7 +39,9 @@ from .themes import AI, BANKS, BREAKING, CRYPTO, Asset, Theme
 ET = ZoneInfo("America/New_York")
 MOVE = 5.0          # % move (x theme scale) that counts as big
 MAX_PER_DAY = 3     # stock and macro stories together
-MIN_OUTLETS = 2
+MIN_OUTLETS = 2          # macro and "watch" posts
+MIN_OUTLETS_STOCK = 3    # stock moves: stricter, the feeds carry a lot of filler
+GAP_HOURS = 2            # at least this long between breaking posts
 NOW_PERIOD = Period("day", 0, "BREAKING", "today", 1.0)
 
 # Outlets whose headline we're willing to show (domain endings).
@@ -134,6 +138,8 @@ def _ticker_news(symbol: str, names: tuple, hours: float = 18) -> list[Item]:
         low = title.lower()
         if any(re.search(p, low) for p in news.BLOCK_PATTERNS):
             continue  # advice, clickbait, questions
+        if news.is_filler(title, _domain(e.get("link", ""))):
+            continue  # opinion, tips, automated reports, press releases
         if not any(news._has(n.lower(), low) for n in names):
             continue  # must be about this company
         out.append(Item(title, _domain(e.get("link", "")), e.get("link", ""), ts))
@@ -200,7 +206,7 @@ def find(now: datetime | None = None, existing: str = "") -> Story | None:
         lead_ok = bool(lead) and lead.trusted and any(
             0 <= lead.title.lower().find(n.lower()) <= 20 for n in x.news_names)
         print(f"  {x.ticker}: {len(items)} headlines from {len(outlets)} outlets; trusted lead: {lead_ok}")
-        if len(outlets) >= MIN_OUTLETS and lead_ok:
+        if len(outlets) >= MIN_OUTLETS_STOCK and lead_ok:
             return Story(x, th, q, ts if not th.crypto else now, items, outlets)
     return None
 
@@ -348,6 +354,14 @@ def build(out: Path, now: datetime | None = None, existing: str = "", no_reel: b
     if n_today >= MAX_PER_DAY:
         print(f"Already {n_today} breaking posts today.")
         return None
+    local_now = now.astimezone(config.TZ)
+    for line in existing.splitlines():
+        if line.startswith(f"posts/{today}-breaking-") and line.endswith(".done"):
+            hhmm = line[: -len(".done")].rsplit("-", 1)[1][:4]
+            last = local_now.replace(hour=int(hhmm[:2]), minute=int(hhmm[2:]), second=0)
+            if (local_now - last).total_seconds() < GAP_HOURS * 3600:
+                print(f"Last breaking post was at {hhmm[:2]}:{hhmm[2:]}; waiting {GAP_HOURS} hours between them.")
+                return None
 
     print("Checking macro news…")
     ms = find_macro(now, existing)
@@ -359,8 +373,8 @@ def build(out: Path, now: datetime | None = None, existing: str = "", no_reel: b
 
     local = now.astimezone(config.TZ)
     minute = local.hour * 60 + local.minute
-    if not (9 * 60 + 45 <= minute < 16 * 60 + 30):
-        print("Stock breaking news only runs during market hours.")
+    if not (10 * 60 <= minute < 16 * 60 + 30):
+        print("Stock breaking news runs 10:00 am-4:30 pm (skipping the noisy first 30 minutes).")
         return None
     st = find(now, existing)
     if not st:

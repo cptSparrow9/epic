@@ -84,6 +84,8 @@ def _items(hours: float = 24) -> list[Item]:
                 continue
             if any(re.search(p, low) for p in news.BLOCK_PATTERNS):
                 continue
+            if news.is_filler(title, domain):
+                continue
             seen.add(title)
             out.append(Item(title, domain, link, ts))
     return sorted(out, key=lambda it: (it.trusted and _about(it.title), _about(it.title), it.trusted, it.published),

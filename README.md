@@ -3,10 +3,10 @@
 **Morning brief** (weekdays, 8:45–9:25 am, so it is out before the 9:30 open): a Reel and a Story with S&P 500 and Nasdaq futures, Bitcoin and Ethereum (24 h), the 5 biggest **pre-market** movers among the AI stocks, US banks and the Canadian banks' New York listings, and the top 3 stories of the morning. It skips market holidays (no pre-market trading).
 
 **Breaking** (checked every 15 minutes, 8 am–8 pm; at most 3 a day), a "BREAKING" Reel and Story for:
-- **Big stock moves** (market hours, 9:45 am–4:30 pm): a stock or coin we follow moves about 5% (AI stocks), 3.75% (banks) or 7.5% in 24 h (crypto) **and** at least 2 outlets are reporting on that company, led by an on-topic headline from a trusted outlet (Reuters, CNBC, WSJ, Yahoo Finance, The Globe and Mail…). Once per company per day.
+- **Big stock moves** (10:00 am–4:30 pm, skipping the noisy first 30 minutes): a stock or coin we follow moves about 5% (AI stocks), 3.75% (banks) or 7.5% in 24 h (crypto) **and** at least 3 outlets are reporting on that company, led by an on-topic headline from a trusted outlet (Reuters, CNBC, WSJ, Yahoo Finance, The Globe and Mail…). Once per company per day.
 - **Macro news**: **Fed** or **Bank of Canada** rate decisions and **tariff** actions, reported by at least 2 outlets in the last 3 hours, with a trusted lead headline that states the decision (previews, "could/may" stories and opinion are filtered out). The post adds the market reaction: S&P 500 and Nasdaq futures and the 10-year yield. Once per topic per day.
 
-Facts are shown side by side; the posts never claim the news caused a move.
+Breaking posts are at least 2 hours apart. Facts are shown side by side; the posts never claim the news caused a move. Opinion and tips ("looks too cheap", "price target", "here's why"), automated stock reports ("Some Information for Investors") and press releases are never used as a lead headline, in Breaking or in the Watch posts.
 
 **Burry Watch** (checked every 15 minutes, 8 am–8 pm; at most 1 a day): Michael Burry's disclosed activity, from public sources only:
 1. a new SEC filing by Scion Asset Management (13F, 13D, 13G) on EDGAR (Scion's last 13F was filed 2025-11-03, after it deregistered; this catches any new one);

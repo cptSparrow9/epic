@@ -12,5 +12,47 @@
   "license": "Public domain",
   "source": "https://commons.wikimedia.org/wiki/File:2025_Official_portraits_Trump-Vance.png",
   "credit": "Photo: The White House, 2025 official portrait (public domain)"
+ },
+ "vance": {
+  "file": "2025 Official portraits Trump-Vance.png",
+  "artist": "U.S. Government",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:2025_Official_portraits_Trump-Vance.png",
+  "credit": "Photo: The White House, 2025 official portrait (public domain)"
+ },
+ "hegseth": {
+  "file": "Pete Hegseth Official Portrait (3x4).jpg",
+  "artist": "U.S. Department of Defense / Chad J. McNeeley",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Pete_Hegseth_Official_Portrait_(3x4).jpg",
+  "credit": "Photo: U.S. Department of Defense official portrait (public domain)"
+ },
+ "rubio": {
+  "file": "Official portrait of Secretary Marco Rubio (3x4 close cropped).jpg",
+  "artist": "U.S. Department of State",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Official_portrait_of_Secretary_Marco_Rubio_(3x4_close_cropped).jpg",
+  "credit": "Photo: U.S. Department of State official portrait (public domain)"
+ },
+ "bessent": {
+  "file": "Official portrait of Treasury Secretary Scott Bessent (cropped).jpg",
+  "artist": "U.S. Department of the Treasury",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Official_portrait_of_Treasury_Secretary_Scott_Bessent_(cropped).jpg",
+  "credit": "Photo: U.S. Department of the Treasury official portrait (public domain)"
+ },
+ "lutnick": {
+  "file": "Howard Lutnick 2025 (cropped) 2.jpg",
+  "artist": "The White House / Daniel Torok",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Howard_Lutnick_2025_(cropped)_2.jpg",
+  "credit": "Photo: The White House / Daniel Torok (public domain)"
+ },
+ "powell": {
+  "file": "Jerome H. Powell, Federal Reserve Chair (3x4 cropped).jpg",
+  "artist": "Federal Reserve",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/File:Jerome_H._Powell,_Federal_Reserve_Chair_(3x4_cropped).jpg",
+  "credit": "Photo: Federal Reserve Board (public domain)"
  }
 }

@@ -63,6 +63,29 @@ def person(who: str, size: int, ring=(255, 255, 255)) -> tuple[Image.Image, str]
     return out, _people_credits().get(who, {}).get("credit", "")
 
 
+# Officials with an approved portrait, and how headlines name them.
+OFFICIALS = (
+    ("trump", r"\btrump\b"),
+    ("vance", r"\bvance\b"),
+    ("powell", r"\bpowell\b"),
+    ("bessent", r"\bbessent\b"),
+    ("lutnick", r"\blutnick\b"),
+    ("rubio", r"\brubio\b"),
+    ("hegseth", r"\bhegseth\b"),
+)
+
+
+def named_person(text: str) -> str:
+    """The official a headline names first (with an approved portrait), or ""."""
+    import re
+    best = None
+    for who, pat in OFFICIALS:
+        m = re.search(pat, text, re.I)
+        if m and (PEOPLE / f"{who}.jpg").exists() and (best is None or m.start() < best[0]):
+            best = (m.start(), who)
+    return best[1] if best else ""
+
+
 def row_badge(ticker: str, w: int, h: int, radius: int = 12) -> Image.Image | None:
     """For scoreboard rows: the logo card, or (no approved logo) a card with the ticker,
     so every row lines up the same way. None if images are off."""

@@ -30,7 +30,7 @@ import feedparser
 import requests
 from PIL import Image, ImageDraw, ImageFilter
 
-from . import config, image, market, news
+from . import brand, config, image, market, news
 from .image import DOWN, TEXT, TEXT_2, TEXT_3, UP, VIOLET
 from .market import Period, Quote, fmt_price
 from .reel import CW, H, PAD, W, F, _arrow, _background, _fit, _sound, _spaced, a, encode, prog
@@ -372,7 +372,8 @@ def build(out: Path, now: datetime | None = None, existing: str = "", no_reel: b
     if ms:
         print(f"Breaking ({ms.label}): {ms.lead.source}: {ms.lead.title}")
         from . import voice
-        return _write_outputs(out, MacroScene(ms), build_macro_caption(ms), ms.key, now,
+        scene = MacroScene(ms, person=brand.named_person(ms.lead.title))
+        return _write_outputs(out, scene, build_macro_caption(ms, scene.badge), ms.key, now,
                               {"topic": ms.key, "headlines": [{"title": i.title, "source": i.source, "link": i.link}
                                                               for i in ms.items[:5]]}, no_reel,
                               voice_script=voice.script_for_headline("Breaking news", ms.lead.title))
@@ -382,8 +383,9 @@ def build(out: Path, now: datetime | None = None, existing: str = "", no_reel: b
     if gs:
         from . import voice
         print(f"Breaking ({gs.label}): {gs.lead.source}: {gs.lead.title}")
-        return _write_outputs(out, MacroScene(gs, pill=f"BREAKING · {gs.label.upper()}", tiles_title="MARKETS NOW"),
-                              build_macro_caption(gs), gs.key, now,
+        scene = MacroScene(gs, pill=f"BREAKING · {gs.label.upper()}", tiles_title="MARKETS NOW",
+                           person=brand.named_person(gs.lead.title))
+        return _write_outputs(out, scene, build_macro_caption(gs, scene.badge), gs.key, now,
                               {"topic": gs.key, "headlines": [{"title": i.title, "source": i.source, "link": i.link}
                                                               for i in gs.items[:5]]}, no_reel,
                               voice_script=voice.script_for_headline("Breaking news", gs.lead.title))
@@ -656,7 +658,7 @@ class MacroScene:
         return img.convert("RGB")
 
 
-def build_macro_caption(st: MacroStory) -> str:
+def build_macro_caption(st: MacroStory, badge=None) -> str:
     parts = [f"🚨 Breaking: {st.lead.title} ({st.lead.source})", ""]
     if st.tiles:
         bits = []
@@ -669,8 +671,10 @@ def build_macro_caption(st: MacroStory) -> str:
     second = next((it for it in st.items[1:] if it.source != st.lead.source), None)
     if second:
         parts += [f"📰 Also: {second.title} ({second.source})", ""]
-    parts += ["Reported by: " + ", ".join(st.outlets[:6]), "",
-              f"💬 What's your take on the {st.label.lower() if st.label == 'Tariffs' else st.label} news?",
+    parts += ["Reported by: " + ", ".join(st.outlets[:6]), ""]
+    if badge and badge[1]:
+        parts += [f"📷 {badge[1]}", ""]
+    parts += [f"💬 What's your take on the {st.label.lower() if st.label == 'Tariffs' else st.label} news?",
               "🔔 Follow for breaking market news, the morning brief and the closing wraps.", "",
               "Headlines from the outlets named above; market data from Yahoo Finance. "
               "For information only, not investment advice.", "",

@@ -256,8 +256,8 @@ MUSK = Theme(
 TRUMP = Theme(
     key="trump", label="Trump Watch", plural="stocks", adj="Trump", hour=7, currency="$",
     hashtags="#trump #stockmarket", assets=(), feeds=(),
-    window=(7 * 60, 22 * 60),   # checked on every run, 7 am-10 pm; at most 2 a day, 3 h apart
-    repeatable=True, max_per_day=2,
+    window=(7 * 60, 22 * 60),   # checked on every run, 7 am-10 pm; at most 3 a day, 2 h apart
+    repeatable=True, max_per_day=3,
 )
 
 # Scheduled themes. US_BANKS and CA_BANKS stay defined (BANKS combines them).

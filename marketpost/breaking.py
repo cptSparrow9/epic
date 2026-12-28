@@ -377,6 +377,17 @@ def build(out: Path, now: datetime | None = None, existing: str = "", no_reel: b
                                                               for i in ms.items[:5]]}, no_reel,
                               voice_script=voice.script_for_headline("Breaking news", ms.lead.title))
 
+    print("Checking war and geopolitics news…")
+    gs = find_geo(now, existing)
+    if gs:
+        from . import voice
+        print(f"Breaking ({gs.label}): {gs.lead.source}: {gs.lead.title}")
+        return _write_outputs(out, MacroScene(gs, pill=f"BREAKING · {gs.label.upper()}", tiles_title="MARKETS NOW"),
+                              build_macro_caption(gs), gs.key, now,
+                              {"topic": gs.key, "headlines": [{"title": i.title, "source": i.source, "link": i.link}
+                                                              for i in gs.items[:5]]}, no_reel,
+                              voice_script=voice.script_for_headline("Breaking news", gs.lead.title))
+
     local = now.astimezone(config.TZ)
     minute = local.hour * 60 + local.minute
     if not (10 * 60 <= minute < 16 * 60 + 30):
@@ -414,6 +425,11 @@ MACRO_FEEDS = (
     ("CBC News", "https://www.cbc.ca/webfeed/rss/rss-business"),
     ("Yahoo Finance", "https://feeds.finance.yahoo.com/rss/2.0/headline?s=SPY&region=US&lang=en-US"),
     ("Yahoo Finance", "https://feeds.finance.yahoo.com/rss/2.0/headline?s=%5ETNX&region=US&lang=en-US"),
+    ("The Wall Street Journal", "https://feeds.content.dowjones.io/public/rss/RSSWorldNews"),
+    ("CNBC", "https://www.cnbc.com/id/100727362/device/rss/rss.html"),        # CNBC world
+    ("CNBC", "https://www.cnbc.com/id/10000113/device/rss/rss.html"),         # CNBC politics
+    ("Yahoo Finance", "https://feeds.finance.yahoo.com/rss/2.0/headline?s=CL%3DF&region=US&lang=en-US"),
+    ("Yahoo Finance", "https://feeds.finance.yahoo.com/rss/2.0/headline?s=LMT&region=US&lang=en-US"),
 )
 MACRO_TOPICS = {
     # key: (label on the post, patterns that name the topic, needs rate words, hashtags)
@@ -706,3 +722,71 @@ def _write_outputs(out: Path, scene, caption_text: str, stamp_key: str, now: dat
     (out / "meta.json").write_text(json.dumps(meta, indent=2))
     print(f"\nWrote {out}\n\n{caption_text}")
     return meta
+
+
+# ======================================================================
+# War and geopolitics: military strikes, invasions, ceasefires, sanctions
+# ======================================================================
+
+COUNTRIES = ("cuba", "venezuela", "iran", "israel", "china", "taiwan", "russia", "ukraine", "north korea",
+             "mexico", "canada", "panama", "greenland", "syria", "iraq", "yemen", "lebanon", "gaza", "india",
+             "pakistan", "saudi arabia", "japan", "south korea", "colombia", "nicaragua", "haiti")
+GEO_EVENT = (r"\b(strikes?|struck|airstrikes?|bomb(s|ed|ing)?|missiles?|invades?|invasion|attacks?|attacked|"
+             r"troops|deploy(s|ed|ment)?|military (action|operation|strike)|war|ceasefire|truce|blockade|"
+             r"retaliat\w*|naval|warships?|shoots? down|declares? war|sanctions)\b")
+GEO_ACTION = (r"\b(launch(es|ed)?|strikes?|struck|bombs?|bombed|hits?|invades?|attacks?|attacked|deploys?|"
+              r"deployed|orders?|ordered|announces?|imposes?|declares?|agree(s|d)?|signs?|retaliates?|"
+              r"shoots? down|blockades?|seizes?|kills?|destroy(s|ed)?)\b")
+GEO_HOURS = 6
+
+
+def _geo_country(title: str) -> str:
+    low = title.lower()
+    hits = [(low.find(c), c) for c in COUNTRIES if re.search(rf"\b{re.escape(c)}\b", low)]
+    return min(hits)[1] if hits else ""
+
+
+def _geo_tiles(now: datetime) -> list:
+    """S&P 500 futures, oil and gold: how markets are taking it."""
+    from .morning import _session_prices
+
+    tiles = _market_tiles(now)[:1]
+    prices = _session_prices(["CL=F", "GC=F"], now, intraday_close=True)
+    for sym, label in (("CL=F", "Oil (WTI)"), ("GC=F", "Gold")):
+        if sym in prices:
+            last, prev, _ = prices[sym]
+            pct = (last / prev - 1) * 100
+            tiles.append((label, f"{abs(pct):.2f}%", pct))
+    return tiles
+
+
+def find_geo(now: datetime, existing: str) -> MacroStory | None:
+    """A confirmed military or geopolitical event (2+ outlets, trusted lead stating the action)."""
+    today = now.astimezone(config.TZ).strftime("%Y-%m-%d")
+    posted = {line.split("-breaking-")[1].split("-")[0] for line in existing.splitlines()
+              if line.startswith(f"posts/{today}-breaking-") and line.endswith(".done")}
+    hits = []
+    for it in _macro_items(hours=GEO_HOURS):
+        low = it.title.lower()
+        if not (re.search(GEO_EVENT, low) and re.search(GEO_ACTION, low)):
+            continue
+        if re.search(NOT_NEWS, low) or any(re.search(p, low) for p in news.BLOCK_PATTERNS):
+            continue
+        if low.startswith("opinion") or not _geo_country(it.title):
+            continue
+        hits.append(it)
+    if not hits:
+        return None
+    by_country = {}
+    for it in hits:
+        by_country.setdefault(_geo_country(it.title), []).append(it)
+    for country, its in sorted(by_country.items(), key=lambda kv: -len({i.source for i in kv[1]})):
+        key = "GEO" + country.upper().replace(" ", "")
+        if key in posted:
+            continue
+        its.sort(key=lambda it: (it.trusted, bool(re.search(GEO_ACTION, it.title.lower())), it.published), reverse=True)
+        outlets = sorted({it.source for it in its})
+        print(f"  {country.title()}: {len(its)} headlines from {len(outlets)} outlets")
+        if len(outlets) >= MIN_OUTLETS and its[0].trusted:
+            return MacroStory(key, country.title(), "#geopolitics #oil", its, outlets, now, _geo_tiles(now))
+    return None

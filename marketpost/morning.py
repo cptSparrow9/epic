@@ -135,7 +135,11 @@ class MorningScene:
         self.bg = _background(self.color)
         self.row_h, self.row_gap = 76, 10
         x0 = PAD
-        self.bar_x0, self.bar_x1 = x0 + 360, x0 + CW - 20
+        from . import brand
+        self.badges = {q.symbol: brand.row_badge(q.ticker, 84, 50, 12) for q in movers} if brand.enabled() else {}
+        self.tx = 22 + (100 if self.badges else 0)
+        self.price_r = 330 + (84 if self.badges else 0)
+        self.bar_x0, self.bar_x1 = x0 + self.price_r + 30, x0 + CW - 20
         room = 128
         pos = max(max((q.pct for q in movers), default=0), 0)
         neg = max(-min((q.pct for q in movers), default=0), 0)
@@ -217,14 +221,21 @@ class MorningScene:
             d.rounded_rectangle((x0, y, x1, y + self.row_h), radius=22, fill=(255, 255, 255, int(14 * ps)),
                                 outline=(255, 255, 255, int(34 * ps)), width=2)
             cy = y + self.row_h / 2
-            d.text((x0 + 22, cy - 33), q.ticker, font=tf, fill=a(TEXT, ps))
+            badge = self.badges.get(q.symbol)
+            if badge is not None:
+                b = badge.copy()
+                b.putalpha(b.getchannel("A").point(lambda v, k=ps: int(v * k)))
+                d._image.alpha_composite(b, (int(x0 + 16), int(cy - 25)))
+            d.text((x0 + self.tx, cy - 33), q.ticker, font=tf, fill=a(TEXT, ps))
             price = fmt_price(q.close, "$")
-            price_left = PAD + 330 - d.textlength(price, font=pf) + dx
-            room = price_left - (x0 + 22) - 12
+            price_left = PAD + self.price_r - d.textlength(price, font=pf) + dx
+            room = price_left - (x0 + self.tx) - 12
             name, size = q.label, 19
-            while size > 14 and d.textlength(name, font=F("Medium", size)) > room:
+            while size > 13 and d.textlength(name, font=F("Medium", size)) > room:
                 size -= 1
-            d.text((x0 + 22, cy + 6), name, font=F("Medium", size), fill=a(TEXT_3, ps))
+            while d.textlength(name, font=F("Medium", size)) > room and len(name) > 4:
+                name = name[:-2].rstrip() + "…"
+            d.text((x0 + self.tx, cy + 6), name, font=F("Medium", size), fill=a(TEXT_3, ps))
             d.text((price_left, cy - 17), price, font=pf, fill=a(TEXT, ps))
             pb = prog(t, start + 0.1, 0.8)
             mid = self.mid + dx

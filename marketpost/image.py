@@ -166,8 +166,12 @@ def _scoreboard(d, quotes: list[Quote], top: int, theme: Theme) -> int:
     lead = story.leader(quotes)
     row_h = {5: 80, 4: 96}.get(len(quotes), 112)  # taller rows when fewer stocks
     gap = 10 if len(quotes) == 5 else 14
+    from . import brand
     x0, x1 = PAD, SIZE - PAD
-    bar_x0, bar_x1 = x0 + 410, x1 - 24
+    logos = brand.enabled()
+    tx = 26 + (96 if logos else 0)              # ticker/name start (after the logo card)
+    price_r = 372 + (64 if logos else 0)        # price column (right edge)
+    bar_x0, bar_x1 = x0 + price_r + 38, x1 - 24
     label_room = 132
     pos_max = max(max(q.pct for q in quotes), 0)
     neg_max = max(-min(q.pct for q in quotes), 0)
@@ -186,15 +190,20 @@ def _scoreboard(d, quotes: list[Quote], top: int, theme: Theme) -> int:
                             fill=(255, 255, 255, 24 if is_lead else 14),
                             outline=rgba(color, 200) if is_lead else (255, 255, 255, 34), width=s(2 if is_lead else 1.2))
         cy = y + row_h / 2
-        d.text(s(x0 + 26, cy - 31), q.ticker or q.symbol, font=tf, fill=TEXT)
+        if logos:
+            badge = brand.row_badge(q.ticker or q.symbol, s(80), s(48), s(12))
+            d._image.alpha_composite(badge, (s(x0 + 22), s(cy - 24)))
+        d.text(s(x0 + tx, cy - 31), q.ticker or q.symbol, font=tf, fill=TEXT)
         # Name (with sector for AI stocks), shrunk to fit before the price column.
-        name, size = q.label, 17
-        room = 372 - 26 - 120
-        while size > 12 and _tw(d, name, F("Medium", size)) > room:
-            size -= 1
-        d.text(s(x0 + 26, cy + 5), name, font=F("Medium", size), fill=TEXT_3)
         price = fmt_price(q.close, q.currency or theme.currency)
-        d.text(s(x0 + 372 - _tw(d, price, pf), cy - 16), price, font=pf, fill=TEXT)
+        name, size = q.label, 17
+        room = price_r - tx - _tw(d, price, pf) - 14
+        while size > 11 and _tw(d, name, F("Medium", size)) > room:
+            size -= 1
+        while _tw(d, name, F("Medium", size)) > room and len(name) > 4:
+            name = name[:-2].rstrip() + "…"
+        d.text(s(x0 + tx, cy + 5), name, font=F("Medium", size), fill=TEXT_3)
+        d.text(s(x0 + price_r - _tw(d, price, pf), cy - 16), price, font=pf, fill=TEXT)
 
         d.line(s(mid, y + 16, mid, y + row_h - 16), fill=(255, 255, 255, 60), width=s(1.5))
         length = max(6, abs(q.pct) * px_per_pct)

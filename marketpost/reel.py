@@ -128,7 +128,13 @@ class Scene:
         self.row_h = {5: 96, 4: 110}.get(len(quotes), 124)
         self.row_gap = 12
         x0 = PAD
-        self.bar_x0, self.bar_x1 = x0 + 360, x0 + CW - 20
+        from . import brand
+        # Logo cards (or ticker badges) at the start of each row, made once per Reel.
+        self.badges = {q.symbol: brand.row_badge(q.ticker or q.symbol, 92, 56, 14) for q in quotes} \
+            if brand.enabled() else {}
+        self.tx = 24 + (112 if self.badges else 0)          # ticker/name start
+        self.price_r = 330 + (90 if self.badges else 0)     # price column (right edge)
+        self.bar_x0, self.bar_x1 = x0 + self.price_r + 30, x0 + CW - 20
         room = 128
         pos_max = max(max(q.pct for q in quotes), 0)
         neg_max = max(-min(q.pct for q in quotes), 0)
@@ -222,18 +228,23 @@ class Scene:
                                 outline=a(col, 0.8 * ps) if is_lead else (255, 255, 255, int(34 * ps)),
                                 width=3 if is_lead else 2)
             cy = y + self.row_h / 2
-            d.text((x0 + 24 + dx, cy - 36), q.ticker or q.symbol, font=tf, fill=a(TEXT, ps))
+            badge = self.badges.get(q.symbol)
+            if badge is not None:
+                b = badge.copy()
+                b.putalpha(b.getchannel("A").point(lambda v, k=ps: int(v * k)))
+                d._image.alpha_composite(b, (int(x0 + 20 + dx), int(cy - 28)))
+            d.text((x0 + self.tx + dx, cy - 36), q.ticker or q.symbol, font=tf, fill=a(TEXT, ps))
             price = fmt_price(q.close, q.currency or self.theme.currency)
-            price_left = x0 + 330 - d.textlength(price, font=pf)
+            price_left = x0 + self.price_r - d.textlength(price, font=pf)
             # Long names ("JPMorgan Chase") shrink so they never touch the price.
-            room = price_left - (x0 + 24) - 14
+            room = price_left - (x0 + self.tx) - 14
             name, size = q.label, 21
             while size > 15 and d.textlength(name, font=F("Medium", size)) > room:
                 size -= 1
             nf_fit = F("Medium", size)
             while d.textlength(name, font=nf_fit) > room and len(name) > 4:
                 name = name[:-2].rstrip() + "…"
-            d.text((x0 + 24 + dx, cy + 6), name, font=nf_fit, fill=a(TEXT_3, ps))
+            d.text((x0 + self.tx + dx, cy + 6), name, font=nf_fit, fill=a(TEXT_3, ps))
             d.text((price_left + dx, cy - 19), price, font=pf, fill=a(TEXT, ps))
 
             pb = prog(t, start + 0.1, ROW_ANIM)

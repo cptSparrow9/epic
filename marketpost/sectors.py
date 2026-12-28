@@ -157,7 +157,11 @@ def sector_slide(g: Group, n: int, total: int, when: str, period: Period) -> Ima
     row_h = min(88, int((SH - 130 - y) / max(len(rows), 1)) - 8)
     pos = max(max(q.pct for q in rows), 0)
     neg = max(-min(q.pct for q in rows), 0)
-    bx0, bx1 = PAD + 430, SW - PAD - 20
+    from . import brand
+    logos = brand.enabled()
+    tx = 22 + (98 if logos else 0)             # ticker/name start
+    price_r = 400 + (76 if logos else 0)       # price column (right edge)
+    bx0, bx1 = PAD + price_r + 30, SW - PAD - 20
     room = 120
     rl, rr = (room if neg else 0), (room if pos else 0)
     px = ((bx1 - bx0) - rl - rr) / ((pos + neg) or 1)
@@ -169,12 +173,16 @@ def sector_slide(g: Group, n: int, total: int, when: str, period: Period) -> Ima
                             fill=(255, 255, 255, 24 if marked else 12),
                             outline=(*col, 190) if marked else (255, 255, 255, 30), width=2 if marked else 1)
         cy = y + row_h / 2
-        d.text((PAD + 22, cy - 30), q.ticker, font=F("ExtraBold", 28), fill=a(TEXT, 1))
-        name_f, _ = _fit(d, q.name, "Medium", 18, 200, 13)
-        d.text((PAD + 22, cy + 4), q.name, font=name_f, fill=a(TEXT_3, 1))
+        if logos:
+            bh = min(48, row_h - 16)
+            badge = brand.row_badge(q.ticker, int(bh * 1.65), bh, 12)
+            layer.alpha_composite(badge, (PAD + 16, int(cy - bh / 2)))
+        d.text((PAD + tx, cy - 30), q.ticker, font=F("ExtraBold", 28), fill=a(TEXT, 1))
         price = fmt_price(q.close, q.currency or "$")
         pf = F("Bold", 24)
-        d.text((PAD + 400 - d.textlength(price, font=pf), cy - 15), price, font=pf, fill=a(TEXT, 1))
+        name_f, _ = _fit(d, q.name, "Medium", 18, price_r - tx - d.textlength(price, font=pf) - 14, 12)
+        d.text((PAD + tx, cy + 4), q.name, font=name_f, fill=a(TEXT_3, 1))
+        d.text((PAD + price_r - d.textlength(price, font=pf), cy - 15), price, font=pf, fill=a(TEXT, 1))
         d.line((mid, y + 12, mid, y + row_h - 12), fill=(255, 255, 255, 60), width=2)
         length = max(5, abs(q.pct) * px)
         label = f"{abs(q.pct):.1f}%"

@@ -61,3 +61,30 @@ def person(who: str, size: int, ring=(255, 255, 255)) -> tuple[Image.Image, str]
     ImageDraw.Draw(mask).ellipse((0, 0, size - 1, size - 1), fill=255)
     out.paste(photo, (4, 4), mask)
     return out, _people_credits().get(who, {}).get("credit", "")
+
+
+def row_badge(ticker: str, w: int, h: int, radius: int = 12) -> Image.Image | None:
+    """For scoreboard rows: the logo card, or (no approved logo) a card with the ticker,
+    so every row lines up the same way. None if images are off."""
+    if not enabled():
+        return None
+    lg = logo(ticker)
+    if lg is not None:
+        box = lg.getbbox() or (0, 0, *lg.size)
+        aspect = (box[2] - box[0]) / max(box[3] - box[1], 1)
+        if aspect <= 5.0:                       # extreme wordmarks (e.g. 8:1) are unreadable this small
+            return logo_chip(ticker, w, h, radius)
+    from .reel import F
+
+    card = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(card)
+    d.rounded_rectangle((0, 0, w - 1, h - 1), radius=radius, fill=(235, 238, 250, 255))
+    text = ticker[:5]
+    size = int(h * 0.42)
+    f = F("ExtraBold", size)
+    while d.textlength(text, font=f) > w * 0.82 and size > 8:
+        size -= 1
+        f = F("ExtraBold", size)
+    tw = d.textlength(text, font=f)
+    d.text(((w - tw) / 2, (h - size) / 2 - size * 0.12), text, font=f, fill=(30, 26, 70, 255))
+    return card

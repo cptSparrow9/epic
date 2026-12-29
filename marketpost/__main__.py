@@ -80,6 +80,13 @@ def cmd_build(args) -> int:
         _github_output(skip="false", stamp=meta["stamp"])
         return 0
 
+    if theme.key == "explain":
+        from . import explain
+
+        meta = explain.build(Path(args.out))
+        _github_output(skip="false", stamp=meta["stamp"])
+        return 0
+
     if theme.key == "morning":
         from . import morning
 
@@ -220,6 +227,13 @@ def cmd_publish(args) -> int:
             code = 1
     elif args.image_url or args.video_url:
         code = _publish_posts(args)
+    if args.story_video_url:
+        try:
+            print(f"Published the video Story. Media id: {instagram.publish_story_video(args.story_video_url)}")
+            _record("story")
+        except instagram.InstagramError as exc:
+            print(f"Error: the video Story failed: {exc}", file=sys.stderr)
+            code = 1
     for i, url in enumerate(args.story_url or [], 1):
         try:
             print(f"Published Story {i}. Media id: {instagram.publish_story(url)}")
@@ -227,8 +241,8 @@ def cmd_publish(args) -> int:
         except instagram.InstagramError as exc:
             print(f"Error: Story {i} failed: {exc}", file=sys.stderr)
             code = 1
-    if not (args.carousel or args.image_url or args.video_url or args.story_url):
-        raise instagram.InstagramError("Give --carousel, --image-url, --video-url and/or --story-url.")
+    if not (args.carousel or args.image_url or args.video_url or args.story_url or args.story_video_url):
+        raise instagram.InstagramError("Give --carousel, --image-url, --video-url, --story-url and/or --story-video-url.")
     return code
 
 
@@ -255,7 +269,7 @@ def _publish_posts(args) -> int:
 
     if args.video_url:
         try:
-            media_id = instagram.publish_reel(args.video_url, text, reel.THUMB_MS)
+            media_id = instagram.publish_reel(args.video_url, text, reel.THUMB_MS, trial=args.trial)
             print(f"Published the Reel to Instagram. Media id: {media_id}")
             _record("reel")
             return 0
@@ -312,6 +326,9 @@ def main(argv=None) -> int:
     pub.add_argument("--video-url", help="public MP4 URL: posts a Reel")
     pub.add_argument("--both", action="store_true", help="post the image and the Reel (no fallback)")
     pub.add_argument("--story-url", action="append", help="public 1080x1920 JPEG URL to post as a Story (repeatable)")
+    pub.add_argument("--story-video-url", help="public MP4 URL to post as a video Story")
+    pub.add_argument("--trial", action="store_true",
+                     help="post the Reel as a trial Reel (non-followers first; normal Reel if not available)")
     pub.add_argument("--carousel", help="comma-separated public JPEG URLs: posts them as one carousel")
     pub.add_argument("--record", help="file to append each published item to (image, reel, story)")
     pub.add_argument("--caption-file", default="out/caption.txt")

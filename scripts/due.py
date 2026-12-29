@@ -41,6 +41,8 @@ for key, theme in THEMES.items():
         minute = now.hour * 60 + now.minute
         if theme.weekdays_only and now.weekday() >= 5:
             continue
+        if theme.days and now.weekday() not in theme.days:
+            continue
         if start <= minute < end and not done:
             due.append(key)
 print(" ".join(due))

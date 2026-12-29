@@ -46,6 +46,7 @@ class Theme:
     weekdays_only: bool = False
     repeatable: bool = False    # may post several times a day (breaking news)
     max_per_day: int = 1
+    days: tuple = ()            # weekdays it posts on (Monday = 0); empty = every day
 
     @property
     def window_minutes(self) -> tuple:
@@ -260,8 +261,14 @@ TRUMP = Theme(
     repeatable=True, max_per_day=3,
 )
 
+EXPLAIN = Theme(
+    key="explain", label="Explained", plural="stocks", adj="explained", hour=12, currency="$",
+    hashtags="#explained #investing101", assets=(), feeds=(),
+    window=(12 * 60, 15 * 60), days=(2, 6),   # Wednesday and Sunday, noon-3 pm
+)
+
 # Scheduled themes. US_BANKS and CA_BANKS stay defined (BANKS combines them).
-THEMES = {t.key: t for t in (MORNING, AI, BANKS, CRYPTO, BREAKING, BURRY, MUSK, TRUMP)}
+THEMES = {t.key: t for t in (MORNING, AI, BANKS, CRYPTO, BREAKING, BURRY, MUSK, TRUMP, EXPLAIN)}
 
 
 def assets(theme: Theme) -> list[Asset]:

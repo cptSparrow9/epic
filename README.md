@@ -1,6 +1,6 @@
 # Daily market posts for Instagram
 
-**Morning brief** (weekdays, 8:45–9:25 am, so it is out before the 9:30 open): a Reel and a Story with S&P 500 and Nasdaq futures, Bitcoin and Ethereum (24 h), the 5 biggest **pre-market** movers among the AI stocks, US banks and the Canadian banks' New York listings, and the top 3 stories of the morning. It skips market holidays (no pre-market trading).
+**Morning brief** (weekdays, 8:45–9:25 am, so it is out before the 9:30 open): a video Story (Story only, not on the feed: it reached the fewest people as a Reel; `STORY_ONLY` variable) with S&P 500 and Nasdaq futures, Bitcoin and Ethereum (24 h), the 5 biggest **pre-market** movers among the AI stocks, US banks and the Canadian banks' New York listings, and the top 3 stories of the morning. It skips market holidays (no pre-market trading).
 
 **Breaking** (checked every 15 minutes, 8 am–8 pm; at most 3 a day), a "BREAKING" Reel and Story for:
 - **Big stock moves** (10:00 am–4:30 pm, skipping the noisy first 30 minutes): a stock or coin we follow moves about 5% (AI stocks), 3.75% (banks) or 7.5% in 24 h (crypto) **and** at least 3 outlets are reporting on that company, led by an on-topic headline from a trusted outlet (Reuters, CNBC, WSJ, Yahoo Finance, The Globe and Mail…). Once per company per day.
@@ -29,6 +29,7 @@ Then three evening themes, each posting **a Reel and a Story** every day (Toront
 | `crypto` | Bitcoin, Ethereum, XRP, BNB, Solana, Dogecoin, Cardano, TRON, Avalanche, Chainlink, Polkadot, Litecoin | 8 pm |
 
 **AI stocks extras:**
+- **Explained** (Wednesdays and Sundays, noon–3 pm): a 6-slide carousel that explains one idea behind the news (short selling, 13F filings, Fed rates and tech stocks, war and oil, pre-market and futures, tariffs, market cap, P/E, earnings reactions, ETFs), ending with "Save this" and "Send it to a friend who…". Saves and shares are what Instagram rewards most. The 10 hand-written explainers (`marketpost/explain.py`) rotate, one per posting day.
 - **Saturday: weekly sector carousel** (10 slides, 1080×1350) in place of the weekly Reel: a heatmap cover ranking the 9 sector groups by average weekly move ("Data centers led, Cyber lagged"), then one slide per sector with every stock, best and worst highlighted. ("AI" and "AI software & agents" share a slide, because Instagram's API allows 10 slides.)
 - **Weekdays: a second Story** with the daily sector heatmap, so followers see every sector at a glance.
 
@@ -44,7 +45,9 @@ For each post, GitHub Actions:
 5. **Story**: a vertical summary (the finished scoreboard, plus "Today's Reel is on @yourhandle") shared to your Story, which keeps you at the top of followers' feeds.
 6. **Post**: in **draft mode** (the default) it opens a GitHub issue per post so you can review it. Once auto-posting is on, it publishes to Instagram through Meta's official API.
 
-**AI voiceover (A/B test):** about half of the Reels are narrated by a free, open-source AI voice ([Piper](https://github.com/rhasspy/piper), voice "Amy", downloaded and cached by the workflow), with big on-screen captions in sync. The script is written from the post's data, e.g. "Anthropic jumps 14.2 percent this week as most AI stocks climb. NuScale up 13 percent, Teradyne down 13.7 percent." Voiced and silent Reels alternate by day and theme; voiced posts say "🎙️ Narrated by an AI voice" in the caption, and the weekly report compares the two groups. Repository variable `VOICE`: `ab` (default), `always` or `never`; `VOICE_MODEL` picks another Piper voice (e.g. `en_US-ryan-high`).
+**AI voiceover (off by default):** in the A/B test, silent Reels reached about twice as many people as voiced ones (33 vs 16 a Reel, Dec 2026), so the voice is now off. When on, Reels are narrated by a free, open-source AI voice ([Piper](https://github.com/rhasspy/piper), voice "Amy", downloaded and cached by the workflow), with big on-screen captions in sync. The script is written from the post's data, e.g. "Anthropic jumps 14.2 percent this week as most AI stocks climb. NuScale up 13 percent, Teradyne down 13.7 percent." Voiced and silent Reels alternate by day and theme; voiced posts say "🎙️ Narrated by an AI voice" in the caption, and the weekly report compares the two groups. Repository variable `VOICE`: `never` (default), `ab` or `always`; `VOICE_MODEL` picks another Piper voice (e.g. `en_US-ryan-high`).
+
+**Trial Reels:** breaking-news Reels post as Instagram *trial Reels*: shown to people who don't follow the account first, and added to the profile automatically if they do well. If the account can't post trial Reels, they post as normal Reels. Repository variable `TRIAL_REELS`: comma-separated themes (default `breaking`; set to `none` to turn off).
 
 **Images on big-news posts:** a round photo badge on Musk & Grok Watch and Trump Watch, and on Fed, tariff and war Breaking posts when the headline names an official with an approved portrait (Trump, Vance, Powell, Bessent, Lutnick, Rubio, Hegseth; the first one named wins), and company logo cards on breaking stock posts and stock tiles. Only hand-picked files are used, never fetched at run time: logos in `assets/logos/` are official logos from Wikimedia Commons that are public domain or CC0 (`credits.json` records each file; logos identify the company), and photos in `assets/people/` are public-domain U.S. government photos (Musk: U.S. Air Force / Trevor Cokley; Trump and Vance: the 2025 official White House portrait; Hegseth, Rubio, Bessent, Lutnick, Powell: official Defense, State, Treasury, White House and Federal Reserve portraits), credited on the image and in the caption. `IMAGES=off` turns them off.
 
@@ -127,6 +130,8 @@ Run it any time: **Actions > Weekly Instagram report > Run workflow**.
 ### Optional settings (repository variables)
 - `BRAND_HANDLE` (e.g. `@yourhandle`): shown on every image and on the Reel's end card
 - `STORIES`: `true` (default) shares each post's summary to your Story; `false` turns that off
+- `STORY_ONLY`: themes posted to the Story only (default `morning`; `none` for none)
+- `TRIAL_REELS`: themes posted as trial Reels (default `breaking`; `none` for none)
 - `POST_FORMAT`: `reel` (default: the Reel only; the image is posted only if the Reel fails), `both` (the image and the Reel) or `image`
 - `WATCHLIST_AI`, `WATCHLIST_BANKS`, `WATCHLIST_CRYPTO`: replace a theme's list with Yahoo Finance symbols, e.g. `NVDA,AMD,MSFT` or `BTC-USD,ETH-USD`. A name can follow a colon (`NVDA:NVIDIA`). With 5 or fewer, all are shown every day. (`WATCHLIST` still works for AI.)
 - `HASHTAGS_AI`, `HASHTAGS_BANKS`, `HASHTAGS_CRYPTO`: a theme's fixed hashtags (keep it to 2); the 3 biggest movers' hashtags are added automatically
@@ -149,6 +154,7 @@ To check a token on your Mac, put it in `.env` (copy `.env.example`), then run `
 | `marketpost/burry.py` | Burry Watch: Scion SEC filings, news coverage, Substack titles |
 | `marketpost/brand.py` | Curated logos and public-domain photos (assets/logos, assets/people) |
 | `marketpost/voice.py` | AI voiceover: scripts, Piper speech, captions, A/B split |
+| `marketpost/explain.py` | Explained: the weekly explainer carousels (hand-written, rotating) |
 | `marketpost/sectors.py` | Sector groups, the weekly carousel and the daily heatmap Story |
 | `marketpost/breaking.py` | Breaking posts: big intraday moves plus confirmed news (Yahoo per-stock feeds), and Fed / Bank of Canada / tariff news |
 | `marketpost/market.py` | Prices (daily closes; 24-hour for crypto) and picking the biggest moves |

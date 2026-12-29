@@ -135,14 +135,27 @@ def publish(image_url: str, caption: str) -> str:
     return _publish_container(uid, container, token)
 
 
-def publish_reel(video_url: str, caption: str, thumb_offset_ms: int = 8000) -> str:
-    """Publish a Reel (also shown in the main feed). Returns the media id."""
+def publish_reel(video_url: str, caption: str, thumb_offset_ms: int = 8000, trial: bool = False) -> str:
+    """Publish a Reel (also shown in the main feed). Returns the media id.
+
+    trial=True makes it a trial Reel: Instagram shows it to non-followers first and adds it to
+    the profile on its own if it does well. If the account can't post trial Reels, it is
+    posted as a normal Reel instead."""
     token = _token()
     uid = _user_id(token)
     wait_for_url(video_url, kind="video", timeout=300)  # GitHub Pages can take a minute or two
 
-    container = _call("POST", f"{uid}/media", token, media_type="REELS", video_url=video_url,
-                      caption=caption, share_to_feed="true", thumb_offset=str(thumb_offset_ms))["id"]
+    params = dict(media_type="REELS", video_url=video_url, caption=caption, thumb_offset=str(thumb_offset_ms))
+    container = None
+    if trial:
+        try:
+            container = _call("POST", f"{uid}/media", token, **params,
+                              trial_params='{"graduation_strategy":"SS_PERFORMANCE"}')["id"]
+            print("Posting as a trial Reel (shown to non-followers first).")
+        except InstagramError as exc:
+            print(f"Trial Reel not available ({exc}); posting a normal Reel.")
+    if container is None:
+        container = _call("POST", f"{uid}/media", token, **params, share_to_feed="true")["id"]
     _wait_container(container, token, tries=60, every=10)  # video processing: up to 10 minutes
     return _publish_container(uid, container, token)
 
@@ -158,6 +171,16 @@ def refresh(out_file: Path) -> int:
     out_file.write_text(body["access_token"])
     out_file.chmod(0o600)
     return int(body.get("expires_in", 0)) // 86400
+
+
+def publish_story_video(video_url: str) -> str:
+    """Publish a video Story (visible for 24 hours). Returns the media id."""
+    token = _token()
+    uid = _user_id(token)
+    wait_for_url(video_url, kind="video", timeout=300)
+    container = _call("POST", f"{uid}/media", token, media_type="STORIES", video_url=video_url)["id"]
+    _wait_container(container, token, tries=60, every=10)
+    return _publish_container(uid, container, token)
 
 
 def publish_story(image_url: str) -> str:

@@ -1,7 +1,7 @@
 """AI voiceover for Reels (A/B test): a short script from the post's data, read by a
 free, open-source Piper voice, mixed over the sound cues, with big on-screen captions.
 
-VOICE: "ab" (default: about half of Reels, alternating by day and theme), "always" or "never".
+VOICE: "never" (default; silent Reels reached twice as many people in the test), "ab" (about half of Reels, alternating by day and theme) or "always".
 Voiced posts say so in the caption ("🎙️ Narrated by an AI voice"), which is also how
 the weekly report compares voiced and silent Reels.
 """
@@ -33,7 +33,7 @@ THEME_ORDER = ["morning", "ai", "banks", "crypto", "breaking", "burry", "musk", 
 # ---------- A/B ----------
 
 def should_voice(theme_key: str, day: date) -> bool:
-    mode = (os.environ.get("VOICE") or "ab").strip().lower()
+    mode = (os.environ.get("VOICE") or "never").strip().lower()
     if mode in ("always", "on", "true"):
         return True
     if mode in ("never", "off", "false"):

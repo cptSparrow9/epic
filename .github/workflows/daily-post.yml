@@ -13,7 +13,7 @@ on:
       theme:
         description: "Which theme to post"
         type: choice
-        options: [all, morning, ai, banks, crypto, breaking, burry, musk, trump]
+        options: [all, morning, ai, banks, crypto, breaking, burry, musk, trump, explain]
         default: all
       mode:
         description: "draft = send to me for review, publish = post to Instagram, default = use the DRAFT_MODE variable"
@@ -30,7 +30,7 @@ on:
         type: boolean
         default: false
       voice:
-        description: "AI voiceover for this run: default = the VOICE variable (A/B test), always or never"
+        description: "AI voiceover for this run: default = the VOICE variable (off unless set), always or never"
         type: choice
         options: [default, always, never]
         default: default
@@ -114,13 +114,15 @@ jobs:
           PERIOD: ${{ inputs.period || 'auto' }}
           POST_FORMAT: ${{ vars.POST_FORMAT || 'reel' }}
           STORIES: ${{ vars.STORIES || 'true' }}
+          STORY_ONLY: ${{ vars.STORY_ONLY || 'morning' }}
+          TRIAL_REELS: ${{ vars.TRIAL_REELS || 'breaking' }}
           GH_TOKEN: ${{ github.token }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           IG_API_HOST: ${{ vars.IG_API_HOST }}
           IG_API_VERSION: ${{ vars.IG_API_VERSION }}
           BRAND_HANDLE: ${{ vars.BRAND_HANDLE }}
-          VOICE: ${{ (inputs.voice && inputs.voice != 'default') && inputs.voice || vars.VOICE || 'ab' }}
+          VOICE: ${{ (inputs.voice && inputs.voice != 'default') && inputs.voice || vars.VOICE || 'never' }}
           VOICE_MODEL: ${{ vars.VOICE_MODEL }}
           IMAGES: ${{ vars.IMAGES }}
           SEC_USER_AGENT: ${{ vars.SEC_USER_AGENT }}
@@ -187,17 +189,28 @@ jobs:
               fi
             else
               # POST_FORMAT: reel (default; posts the image only if the Reel fails), both (image + Reel) or image.
-              if [ -n "$carousel_urls" ]; then
+              # STORY_ONLY themes (default: morning) go to the Story only, as a video when there is one.
+              # TRIAL_REELS themes (default: breaking) post as trial Reels (non-followers first).
+              story_only=false; trial=()
+              case ",$STORY_ONLY," in *",$t,"*) story_only=true ;; esac
+              case ",$TRIAL_REELS," in *",$t,"*) trial=(--trial) ;; esac
+              if [ "$story_only" = true ] && [ -n "$video_url" ]; then
+                args=(--story-video-url "$video_url")
+              elif [ "$story_only" = true ]; then
+                args=()
+              elif [ -n "$carousel_urls" ]; then
                 args=(--carousel "$carousel_urls")
               elif [ "$POST_FORMAT" = "both" ] && [ -n "$video_url" ]; then
                 args=(--both --video-url "$video_url" --image-url "$raw_url")
               elif [ "$POST_FORMAT" = "reel" ] && [ -n "$video_url" ]; then
-                args=(--video-url "$video_url" --image-url "$raw_url")
+                args=(--video-url "$video_url" --image-url "$raw_url" "${trial[@]}")
               else
                 args=(--image-url "$raw_url")
               fi
               # STORIES: true (default) also shares a vertical summary to the Story.
-              if [ "$STORIES" != "false" ]; then
+              if [ "$story_only" = true ] && [ -n "$video_url" ]; then
+                :   # the video Story is the post
+              elif [ "$STORIES" != "false" ] || [ "$story_only" = true ]; then
                 if [ -n "$story_url" ]; then args+=(--story-url "$story_url"); fi
                 if [ -n "$story2_url" ]; then args+=(--story-url "$story2_url"); fi
               fi
